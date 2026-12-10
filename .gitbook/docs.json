@@ -913,6 +913,8 @@
                         "pages": [
                           "cn/defi/trading/index",
                           "cn/defi/trading/order-types",
+                          "cn/defi/trading/price-tick-size",
+                          "cn/defi/trading/quantity-tick-size",
                           "cn/defi/trading/fees",
                           "cn/defi/trading/24-5-equity-feeds",
                           "cn/defi/trading/oracle-feed-sources",
