@@ -1,9 +1,10 @@
 ---
 title: Software Compatibility
 description: Indexer, EVM Gateway, and SDK versions by Injective Mainnet upgrade.
-updatedAt: "2026-11-19"
+updatedAt: "2026-12-10"
 ---
 
+import CompatibilityV1211 from '/snippets/compatibility/v1.21.1.mdx';
 import CompatibilityV1210 from '/snippets/compatibility/v1.21.0.mdx';
 import CompatibilityV1204SafeHarbor5 from '/snippets/compatibility/v1.20.4-safeharbor.5.mdx';
 import CompatibilityV1204 from '/snippets/compatibility/v1.20.4.mdx';
@@ -42,6 +43,12 @@ export const VersionPicker = ({ children }) => {
     <CompatibilityV1210 />
 
     [v1.21.0 upgrade guide and Indexer migration note](/infra/validator-mainnet/canonical-chain-upgrade-v1.21.0#compatibility-for-integrators)
+  </div>
+
+  <div data-version="v1.21.1">
+    <CompatibilityV1211 />
+
+    [v1.21.1 upgrade guide](/infra/validator-mainnet/canonical-chain-upgrade-v1.21.1#compatibility-for-integrators)
   </div>
 
   <div data-version="v1.20.4-safeharbor.5">
