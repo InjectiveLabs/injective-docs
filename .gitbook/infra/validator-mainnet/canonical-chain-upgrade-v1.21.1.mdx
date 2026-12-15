@@ -1,0 +1,179 @@
+---
+title: Upgrade to v1.21.1
+description: Mainnet upgrade preparation and verification for Injective node operators.
+updatedAt: "2026-12-10"
+---
+
+import Compatibility from '/snippets/compatibility/v1.21.1.mdx';
+
+<Note>
+The upgrade is targeted for December 17, 2026. Confirm the enacted governance proposal and exact halt height on the [operator portal](https://chain.injective.network/upgrades) before switching the active binary.
+</Note>
+
+### For Validators
+
+Consult the [Validator Troubleshooting Guide](/infra/coordinated-upgrades) for upgrade and recovery procedures, including validator signing state precautions.
+
+- [Summary](#summary)
+- [Compatibility for Integrators](#compatibility-for-integrators)
+- [Recovery](#recovery)
+- [Upgrade Procedure](#upgrade-procedure)
+- [Notes for Validators](#notes-for-validators)
+
+## Summary
+
+The Injective Chain upgrade to `v1.21.1` is targeted for **Thursday, December 17, 2026, from 14:00 to 17:00 UTC**, subject to governance approval. Operators can stage and verify the binaries ahead of the window.
+
+<table>
+  <tbody>
+    <tr><td>Network</td><td>Mainnet, <code>injective-1</code></td></tr>
+    <tr><td>Upgrade plan</td><td><code>v1.21.1</code></td></tr>
+    <tr><td>Governance proposal and halt height</td><td>See the <a href="https://chain.injective.network/upgrades">operator portal</a> for the on-chain proposal and block countdown when available.</td></tr>
+    <tr><td>Published release</td><td><a href="https://github.com/InjectiveFoundation/injective-core/releases/tag/v1.21.1-1796733962">v1.21.1-1796733962</a></td></tr>
+    <tr><td>Binary source commit</td><td><code>161d31c</code></td></tr>
+  </tbody>
+</table>
+
+1. Wait for the node to halt at the approved upgrade height.
+2. Stop the process and back up configuration, data, and validator signing state.
+3. Install the [v1.21.1 binaries](https://github.com/InjectiveFoundation/injective-core/releases/tag/v1.21.1-1796733962) and bundled runtime library.
+4. Verify the binary versions, `libwasmvm` checksum, and loaded library version **2.2.11-rc.4**.
+5. Restart the node with the new binary and verify it advances past the upgrade height.
+
+## Compatibility for Integrators
+
+<Compatibility />
+
+The patch preserves protobuf and Solidity interfaces. EVM RPC operators serving state overrides should use a compatible gateway and core backend together. See the [software compatibility matrix](/infra/software-compatibility) for previous releases.
+
+## Recovery
+
+Take a full data snapshot before replacing the active binaries. Preserve the node configuration and data for the exact pre-upgrade build used by that node.
+
+After fully stopping `injectived`, back up `data/priv_validator_state.json` from the actual node home. Operators using remote signers must preserve the signer’s state. Follow the [validator signing-state precautions](/infra/coordinated-upgrades) and retain the latest signing state when restoring older chain data.
+
+If the network coordinates a rollback, follow the version, snapshot height, and restart instructions shared by the upgrade coordinators. Keep the binary, runtime library, and Docker image used by your node before the upgrade available for recovery. See [Chain Snapshots](https://chain.injective.network/snapshots) and the [Validator Troubleshooting Guide](/infra/coordinated-upgrades).
+
+## Upgrade Procedure
+
+### Notes for Validators
+
+Wait for the chain to halt at the approved height before replacing the active binary. Stop `injectived` fully before backing up data and validator signing state. If the upgrade coordinators direct operators to clear the Wasm cache, do so after the backup and before starting the new binary. The default cache path is `~/.injectived/wasm/wasm/cache/`.
+
+### Steps
+
+1. Verify and record the versions running before the upgrade:
+
+   ```bash
+   injectived version
+   peggo version
+   ```
+
+   Run the Peggo check if you operate the bridge orchestrator.
+
+2. After the halt, confirm `injectived` has stopped. Back up your node home. For the default home:
+
+   ```bash
+   cp -r ~/.injectived ./injectived-backup
+   ```
+
+   Preserve `data/priv_validator_state.json` after shutdown. Remote signer operators must preserve their signer’s state.
+
+3. Download the [Linux amd64 archive](https://github.com/InjectiveFoundation/injective-core/releases/download/v1.21.1-1796733962/linux-amd64.zip), verify its published SHA-256 digest, and extract the archive:
+
+   ```bash
+   wget https://github.com/InjectiveFoundation/injective-core/releases/download/v1.21.1-1796733962/linux-amd64.zip &&
+     echo '108c0ade98bd50978a888bab6ca346702a075c34109403013ee92acc90b5189c  linux-amd64.zip' | sha256sum --check &&
+     unzip linux-amd64.zip
+   ```
+
+   Install the verified binaries and runtime library. Adjust the paths to match your service configuration:
+
+   ```bash
+   sudo mv injectived peggo /usr/bin
+   sudo mv libwasmvm.x86_64.so /usr/lib
+   sudo ldconfig
+   ```
+
+4. Verify the installed runtime library:
+
+   ```bash
+   sha256sum /usr/lib/libwasmvm.x86_64.so
+   injectived query wasm libwasmvm-version
+   ```
+
+   Expected SHA-256 and loaded version:
+
+   ```text
+   094178f63d44aae2f600339a3632661d921c20e1f4992e7e248b5c1c6e4067c9  /usr/lib/libwasmvm.x86_64.so
+   2.2.11-rc.4
+   ```
+
+   <Warning>
+   An incorrect runtime library can lead to consensus issues. Resolve any checksum or version mismatch before starting the upgraded node.
+   </Warning>
+
+   For Docker deployments, stage `injectivelabs/injective-core:v1.21.1` and check its binaries and bundled runtime before switching the active container:
+
+   ```bash
+   docker run --rm injectivelabs/injective-core:v1.21.1 injectived version
+   docker run --rm injectivelabs/injective-core:v1.21.1 peggo version
+   docker run --rm injectivelabs/injective-core:v1.21.1 injectived query wasm libwasmvm-version
+   ```
+
+5. Verify the installed node binary against the release metadata:
+
+   ```bash
+   injectived version
+   ```
+
+   Expected Linux amd64 output:
+
+   ```text
+   Version v1.21.1 (161d31c)
+   Compiled at 20261208-1248 using Go go1.27.4 (amd64)
+   ```
+
+6. Start `injectived` using your normal service command and node home:
+
+   ```bash
+   injectived start
+   ```
+
+7. If you run Peggo, verify its version before restarting it:
+
+   ```bash
+   peggo version
+   ```
+
+   Expected Linux amd64 output:
+
+   ```text
+   Version v1.21.1 (161d31c)
+   Compiled at 20261208-1258 using Go go1.27.4 (amd64)
+   ```
+
+8. Start Peggo using your existing bridge orchestrator configuration:
+
+   ```bash
+   peggo orchestrator
+   ```
+
+Confirm the node advances past the upgrade height, catches up to the network, and participates normally. Apply the upgrade to sentries, RPC nodes, and other node infrastructure as well.
+
+### With Cosmovisor
+
+Before the halt, stage the verified binary under the exact upgrade plan name:
+
+```text
+$DAEMON_HOME/cosmovisor/upgrades/v1.21.1/bin/injectived
+```
+
+Verify the staged version and executable permissions:
+
+```bash
+chmod +x "$DAEMON_HOME/cosmovisor/upgrades/v1.21.1/bin/injectived"
+"$DAEMON_HOME/cosmovisor/upgrades/v1.21.1/bin/injectived" version
+```
+
+Verify the runtime library the staged binary loads. Arrange a backup after the old process stops and before the upgraded process starts. At the approved height, Cosmovisor selects the staged binary for `v1.21.1`. Verify the active version, synchronization, and validator participation after restart.
