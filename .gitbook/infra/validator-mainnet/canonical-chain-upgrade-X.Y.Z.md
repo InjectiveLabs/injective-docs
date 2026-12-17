@@ -6,7 +6,7 @@ updatedAt: "2025-12-03"
 
 {/* $DATE (e.g. Tuesday, August 19th, 2025) */}
 
-Following [IIP {/* $PROPOSAL_NUM */}](https://injective.com/one/governance/{/* $PROPOSAL_NUM */}) This indicates that the upgrade procedure should be performed on block number **{/* $BLOCK_NUM */}**
+Following [IIP {/* $PROPOSAL_NUM */}](https://one.injective.com/governance/{/* $PROPOSAL_NUM */}) This indicates that the upgrade procedure should be performed on block number **{/* $BLOCK_NUM */}**
 
 * [Summary](#summary)
 * [Compatibility for Integrators](#compatibility-for-integrators)

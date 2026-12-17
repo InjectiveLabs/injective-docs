@@ -122,7 +122,7 @@ updatedAt: "{ctx['today']}"
 
 {ctx['halt_day']}
 
-Following [IIP-{ctx['proposal_id']}](https://injective.com/one/governance/{ctx['proposal_id']}), the upgrade procedure should be performed at block height **{ctx['halt_height']}**.
+Following [IIP-{ctx['proposal_id']}](https://one.injective.com/governance/{ctx['proposal_id']}), the upgrade procedure should be performed at block height **{ctx['halt_height']}**.
 
 * [Summary](#summary)
 * [Compatibility for Integrators](#compatibility-for-integrators)
