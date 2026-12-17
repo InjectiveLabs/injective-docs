@@ -9,7 +9,7 @@ Token metadata (name, symbol, decimals) controls how your token appears across t
 | System | What reads it | How it's set |
 |---|---|---|
 | **On-chain (bank module)** | MetaMask, Blockscout, Solidity contracts calling `symbol()` / `name()` / `decimals()`, any EVM tool | Depends on denom type (see below) |
-| **Off-chain (injective-lists)** | Injective-native frontends (Hub, Explorer, trading dApps built with the TypeScript SDK) | Submit a PR to [injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) |
+| **Off-chain (injective-lists)** | Injective-native frontends (Injective One, Explorer, trading dApps built with the TypeScript SDK) | Submit a PR to [injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) |
 
 Both are needed for a complete integration. On-chain metadata ensures EVM compatibility; off-chain metadata ensures display in Injective dApps.
 
@@ -147,7 +147,7 @@ This writes directly to the bank module. Only works for `erc20:` denoms - the pr
 
 ## Frontend Metadata (injective-lists)
 
-For display in Injective-native dApps (Hub, Explorer, trading interfaces built with `@injectivelabs/sdk-ts`), submit your token to the [injective-lists](https://github.com/InjectiveLabs/injective-lists) repository.
+For display in Injective-native dApps (Injective One, Explorer, trading interfaces built with `@injectivelabs/sdk-ts`), submit your token to the [injective-lists](https://github.com/InjectiveLabs/injective-lists) repository.
 
 This is **separate from on-chain metadata**. Injective-lists controls display in Injective frontends, while bank module metadata controls what EVM tools (MetaMask, Blockscout, Solidity) see.
 

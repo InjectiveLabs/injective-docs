@@ -9,7 +9,7 @@ InjectiveはEthereumとCosmosの両方のネイティブウォレットをサポ
 
 これらすべてのウォレットを統一的にサポートする推奨方法は、Injectiveが提供する[WalletStrategy](./strategy/)抽象化 を利用することです。このアプローチにより、dAppのユーザーはさまざまなウォレットに接続して操作できるようになります。
 
-これを[MsgBroadcaster](../transactions/msgbroadcaster/)抽象化と組み合わせることで、1回の関数呼び出しでトランザクションに署名できます。これは、Helix、Hub、Explorerなどのすべてのプロダクトで使用されている方式であり、dAppでもこのアプローチの使用を強く推奨します。
+これを[MsgBroadcaster](../transactions/msgbroadcaster/)抽象化と組み合わせることで、1回の関数呼び出しでトランザクションに署名できます。これは、Helix、Injective One、Explorerなどのすべてのプロダクトで使用されている方式であり、dAppでもこのアプローチの使用を強く推奨します。
 
 何らかのウォレットを（WalletStrategyクラスを介さずに）ネイティブに使用したい場合に備えて、本ドキュメントではMetamaskとKeplrを介してInjective上に構築されたdAppに接続する例を提供します。
 
