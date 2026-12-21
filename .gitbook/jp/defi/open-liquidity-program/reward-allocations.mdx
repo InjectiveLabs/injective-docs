@@ -13,7 +13,7 @@ title: "報酬配分"
 
 ### 静的市場報酬配分（事前配分）
 
-INJ報酬の13.33%がBTC/USDT PERP市場、ETH/USDT PERP市場、INJ/USDT PERP市場のそれぞれに事前配分され、5%がINJ/USDTスポット市場に事前配分されます。各epochの残りのINJは、最低配分100 INJで、残りの対象市場それぞれに配分されます。
+Epoch 67以降、INJ報酬の12.5%がBTC/USDC PERP市場、ETH/USDC PERP市場、INJ/USDC PERP市場のそれぞれに事前配分され、10%がINJ/USDCスポット市場に、5%がSPCX/USDC PERP市場とUSDC/USDTスポット市場のそれぞれに事前配分されます。各epochの残りのINJは、最低配分100 INJで、残りの対象市場それぞれに配分されます。
 
 <table>
 <thead>
@@ -24,19 +24,27 @@ INJ報酬の13.33%がBTC/USDT PERP市場、ETH/USDT PERP市場、INJ/USDT PERP�
 </thead>
 <tbody>
 <tr>
-<td>BTC/USDT Perp</td>
-<td align="right">13.33%</td>
+<td>BTC/USDC Perp</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>ETH/USDT Perp</td>
-<td align="right">13.33%</td>
+<td>ETH/USDC Perp</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>INJ/USDT Perp</td>
-<td align="right">13.33%</td>
+<td>INJ/USDC Perp</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>INJ/USDT Spot</td>
+<td>INJ/USDC Spot</td>
+<td align="right">10%</td>
+</tr>
+<tr>
+<td>SPCX/USDC Perp</td>
+<td align="right">5%</td>
+</tr>
+<tr>
+<td>USDC/USDT Spot</td>
 <td align="right">5%</td>
 </tr>
 <tr>
@@ -94,7 +102,7 @@ $$
 Rewards_{max} = TAR\ *\ \frac{1 - TPR}{n}*2
 $$
 
-ここで、_TPR_は事前配分された報酬の合計割合（小数で表現、現在0.375）に等しく、_n_は事前配分されていないペアの数です。
+ここで、_TPR_は事前配分された報酬の合計割合（小数で表現、現在0.575）に等しく、_n_は事前配分されていないペアの数です。
 
 上限を超える報酬配分は、[動的配分計算式](/defi/open-liquidity-program/reward-allocations#dynamic-market-reward-allocations)に従って他の対象市場に再配分されます。
 
