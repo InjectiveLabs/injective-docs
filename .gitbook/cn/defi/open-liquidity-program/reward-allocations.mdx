@@ -1,7 +1,7 @@
 ---
 description: "OLP 奖励分配（第 43 周期起）"
 title: "奖励分配"
-updatedAt: "2026-02-05"
+updatedAt: "2026-12-21"
 ---
 
 ## 市场奖励分配
@@ -14,7 +14,7 @@ updatedAt: "2026-02-05"
 
 ### 静态市场奖励分配（预分配）
 
-13.33% 的 INJ 奖励将预分配给 BTC/USDT PERP 市场、ETH/USDT PERP 市场和 INJ/USDT PERP 市场，5% 将预分配给 INJ/USDT 现货市场。每个周期剩余的 INJ 将分配给每个剩余的符合条件市场，最低分配为 100 INJ。
+从 epoch 67 开始，12.5% 的 INJ 奖励将分别预分配给 BTC/USDC PERP 市场、ETH/USDC PERP 市场和 INJ/USDC PERP 市场，10% 将预分配给 INJ/USDC 现货市场，5% 将分别预分配给 SPCX/USDC PERP 市场和 USDC/USDT 现货市场。每个周期剩余的 INJ 将分配给每个剩余的符合条件市场，最低分配为 100 INJ。
 
 <table>
 <thead>
@@ -25,19 +25,27 @@ updatedAt: "2026-02-05"
 </thead>
 <tbody>
 <tr>
-<td>BTC/USDT 永续</td>
-<td align="right">13.33%</td>
+<td>BTC/USDC 永续</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>ETH/USDT 永续</td>
-<td align="right">13.33%</td>
+<td>ETH/USDC 永续</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>INJ/USDT 永续</td>
-<td align="right">13.33%</td>
+<td>INJ/USDC 永续</td>
+<td align="right">12.5%</td>
 </tr>
 <tr>
-<td>INJ/USDT 现货</td>
+<td>INJ/USDC 现货</td>
+<td align="right">10%</td>
+</tr>
+<tr>
+<td>SPCX/USDC 永续</td>
+<td align="right">5%</td>
+</tr>
+<tr>
+<td>USDC/USDT 现货</td>
 <td align="right">5%</td>
 </tr>
 <tr>
@@ -95,7 +103,7 @@ $$
 Rewards_{max} = TAR\ *\ \frac{1 - TPR}{n}*2
 $$
 
-其中 _TPR_ 等于预分配奖励总额的百分比（以小数表示）（目前为 0.375），_n_ 是非预分配交易对的数量。
+其中 _TPR_ 等于预分配奖励总额的百分比（以小数表示）（目前为 0.575），_n_ 是非预分配交易对的数量。
 
 任何超过上限的奖励分配将根据[动态分配公式](/cn/defi/open-liquidity-program/reward-allocations#dynamic-market-reward-allocations)在其他符合条件的市场之间重新分配。
 
