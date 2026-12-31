@@ -1,7 +1,7 @@
 ---
 title: "Reward Allocations"
 description: "OLP Reward Allocations"
-updatedAt: "2026-06-25"
+updatedAt: "2026-12-21"
 ---
 
 ## Market Reward Allocations
@@ -14,7 +14,7 @@ Rewards are allocated to [eligible markets](https://trading.injective.network/pr
 
 ### Static Market Reward Allocations (Preallocations)
 
-13.33% of INJ rewards will be preallocated to each of the BTC/USDC PERP market, ETH/USDC PERP market, and INJ/USDC PERP market, and 5% will be preallocated to the INJ/USDC spot market. The remaining INJ for each epoch will be allocated to each remaining eligible market with a minimum allocation of 100 INJ.
+Starting with epoch 67, 12.5% of INJ rewards will be preallocated to each of the BTC/USDC PERP, ETH/USDC PERP, and INJ/USDC PERP markets, 10% to the INJ/USDC spot market, and 5% to each of the SPCX/USDC PERP and USDC/USDT spot markets. The remaining INJ for each epoch will be allocated to each remaining eligible market with a minimum allocation of 100 INJ.
 
 <Info>
   Static allocations may change over time as more markets are added to the eligible list
@@ -64,7 +64,7 @@ $$
 Rewards_{max} = TAR\ *\ \frac{1 - TPR}{n}*2
 $$
 
-where _TPR_ is equal to the percentage (expressed as a decimal) of total preallocated rewards (currently 0.375) and _n_ is the number of non-preallocated pairs.
+where _TPR_ is equal to the percentage (expressed as a decimal) of total preallocated rewards (currently 0.575) and _n_ is the number of non-preallocated pairs.
 
 Any reward allocations that exceed the cap will be redistributed amongst the other eligible markets according to the [dynamic allocation formula](/defi/open-liquidity-program/reward-allocations#dynamic-market-reward-allocations).
 

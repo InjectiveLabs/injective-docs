@@ -9,7 +9,7 @@ Injective 支持 Ethereum 和 Cosmos 原生钱包。你可以使用 Metamask、L
 
 支持所有这些钱包的推荐方式是使用我们构建的 [WalletStrategy](./strategy/) 抽象。这种方法将使你的 dApp 用户能够连接和使用不同的钱包。
 
-将其与 [MsgBroadcaster](../transactions/msgbroadcaster/) 抽象结合使用，可以通过一次函数调用来签署交易。这是 Helix、Hub、Explorer 等所有产品中使用的方式，我们强烈建议在你的 dApp 中使用这种方法。
+将其与 [MsgBroadcaster](../transactions/msgbroadcaster/) 抽象结合使用，可以通过一次函数调用来签署交易。这是 Helix、Injective One、Explorer 等所有产品中使用的方式，我们强烈建议在你的 dApp 中使用这种方法。
 
 如果你仍然想原生使用某些钱包（不使用 WalletStrategy 类），我们将在本文档中提供如何通过 Metamask 和 Keplr 连接到基于 Injective 构建的 dApp 的示例。
 

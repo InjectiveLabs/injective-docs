@@ -51,7 +51,7 @@
   - [Performance Tracking](defi/open-liquidity-program/performance-tracking): OLP Dashboard
   - [Volatility Response Modifications (VRMs)](defi/open-liquidity-program/volatility-response-modifications)
   - [Fee Tiers](defi/open-liquidity-program/fee-tiers)
-- [Injective Hub](redirects/https_hub_injective_network)
+- [Injective One](redirects/https_hub_injective_network)
 - [Injective Explorer](redirects/https_explorer_injective_network)
 
 ## Developers
