@@ -1,52 +1,35 @@
 ---
 title: Token Metadata
-description: How to set token metadata on Injective - on-chain (bank module) and off-chain (injective-lists) - for each denom type.
-updatedAt: "2026-09-09"
+description: Set on-chain token metadata and read indexed display metadata from the Token API.
+updatedAt: "2026-12-15"
 ---
 
-Token metadata (name, symbol, decimals) controls how your token appears across two systems:
-
-| System | What reads it | How it's set |
-|---|---|---|
-| **On-chain (bank module)** | MetaMask, Blockscout, Solidity contracts calling `symbol()` / `name()` / `decimals()`, any EVM tool | Depends on denom type (see below) |
-| **Off-chain (injective-lists)** | Injective-native frontends (Hub, Explorer, trading dApps built with the TypeScript SDK) | Submit a PR to [injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) |
-
-Both are needed for a complete integration. On-chain metadata ensures EVM compatibility; off-chain metadata ensures display in Injective dApps.
+The Bank module stores on-chain metadata by denom. The [BFF Token API](https://bff-api.injective.network/api/v1/tokens) serves indexed chain data with curated display fields for apps. Query the chain to verify the denom and its on-chain metadata.
 
 ## Setting On-Chain Metadata
 
-How you set bank module metadata depends on your denom type:
+To add or update Bank metadata, the current denom admin submits `MsgSetDenomMetadata` when the denom has an admin. If the denom has no admin, governance executes the same message through a proposal. Native EVM token contracts can also write their own metadata through the Bank precompile.
+
+The chain rejects `MsgSetDenomMetadata` if it changes a previously set nonzero decimal count. Use the exact bank denom for the asset on the network you are updating.
 
 <Tabs>
 
 <Tab title="TokenFactory (factory/...)" icon="hammer">
 
-The denom admin can set metadata directly using `MsgSetDenomMetadata`:
+The following command uses the denom admin's key. If the denom has no admin, use the governance flow in the Peggy tab with your TokenFactory denom.
 
 ```bash
-injectived tx tokenfactory set-denom-metadata metadata.json \
+DENOM='factory/YOUR_ADDRESS/MYTOKEN'
+DENOM_UNITS=$(jq -nc --arg denom "$DENOM" '[{denom:$denom,exponent:0},{denom:"MYTOKEN",exponent:18}]')
+
+injectived tx tokenfactory set-denom-metadata \
+  'Description of your token' "$DENOM" MYTOKEN 'My Token' MYTOKEN '' '' \
+  "$DENOM_UNITS" 18 false \
   --from=ADMIN_KEY \
   --chain-id=injective-888 \
   --node=https://testnet.sentry.tm.injective.network:443 \
   --gas=auto --gas-adjustment=1.5 --gas-prices=160000000inj \
   --yes
-```
-
-Where `metadata.json`:
-
-```json
-{
-  "base": "factory/YOUR_ADDRESS/MYTOKEN",
-  "name": "My Token",
-  "symbol": "MYTOKEN",
-  "display": "MYTOKEN",
-  "description": "Description of your token",
-  "decimals": 18,
-  "denom_units": [
-    { "denom": "factory/YOUR_ADDRESS/MYTOKEN", "exponent": 0, "aliases": [] },
-    { "denom": "MYTOKEN", "exponent": 18, "aliases": [] }
-  ]
-}
 ```
 
 Once set, the MTS ERC20 contract will immediately return the correct values for `name()`, `symbol()`, and `decimals()`.
@@ -127,16 +110,12 @@ Replace the `base` and `denom_units[0].denom` with your IBC denom (e.g., `ibc/2C
 
 <Tab title="ERC20 (erc20:0x...)" icon="ethereum">
 
-For tokens deployed natively on Injective's EVM (not bridged), the token deployer can set metadata via the bank precompile's `setMetadata` function:
+For an EVM-native MTS token, have the token contract call `setMetadata` on the Bank precompile. The precompile uses the immediate caller's denom. If your contract exposes a metadata update function, restrict it to the token's authorized admin.
 
 ```solidity
-// Call from the same account that deployed the ERC20
-IBankModule(0x0000000000000000000000000000000000000064).setMetadata(
-    tokenAddress,
-    "Token Name",
-    "SYMBOL",
-    18
-);
+// Run inside the token contract's admin-authorized function.
+IBankModule(0x0000000000000000000000000000000000000064)
+    .setMetadata("Token Name", "SYMBOL", 18);
 ```
 
 This writes directly to the bank module. Only works for `erc20:` denoms - the precompile rejects other denom types.
@@ -145,14 +124,6 @@ This writes directly to the bank module. Only works for `erc20:` denoms - the pr
 
 </Tabs>
 
-## Frontend Metadata (injective-lists)
+## Verify the result
 
-For display in Injective-native dApps (Hub, Explorer, trading interfaces built with `@injectivelabs/sdk-ts`), submit your token to the [injective-lists](https://github.com/InjectiveLabs/injective-lists) repository.
-
-This is **separate from on-chain metadata**. Injective-lists controls display in Injective frontends, while bank module metadata controls what EVM tools (MetaMask, Blockscout, Solidity) see.
-
-Follow the [contributing guide](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) to submit a PR with your token's metadata.
-
-<Info>
-If your token is missing from injective-lists, `TokenFactoryStatic` will return `undefined` for that denom. See the [injective-lists integration guide](/developers/assets/injective-list) for setup.
-</Info>
+After the transaction or proposal executes, verify the metadata on-chain using the [Denom Metadata queries](/developers-defi/denom-and-bank). For app display, look up the same denom and network in the [Token API](/developers/assets/injective-list). The API is read-only and reflects indexed data, which can lag behind the chain. Curated display fields and token verification are separate from the Bank metadata update.

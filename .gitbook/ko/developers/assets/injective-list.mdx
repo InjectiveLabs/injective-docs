@@ -1,32 +1,24 @@
 ---
-title: Injective List
-updatedAt: "2026-03-03"
+title: 토큰 API
+updatedAt: "2026-12-15"
 ---
 
-온체인 denom 토큰 메타데이터를 [injective-list](https://github.com/InjectiveLabs/injective-lists) 저장소로 이동했습니다. 이 저장소는 여러 소스에서 데이터를 집계하고 포괄적인 토큰 메타데이터 마스터 목록을 생성합니다.
+이름, 심볼, 로고와 같은 표시용 메타데이터는 [BFF 토큰 API](https://bff-api.injective.network/api/v1/tokens)에서 조회합니다. 목록은 페이지 단위로 반환됩니다. `network`는 체인 조회에 사용한 네트워크와 일치시킵니다.
 
-다음은 injective-list를 TokenFactoryStatic 클래스와 통합하는 방법의 예입니다:
-
-1. GitHub에서 [Injective list JSON 파일](https://github.com/InjectiveLabs/injective-lists?tab=readme-ov-file#-usage)을 다운로드합니다
-
-2. `sdk-ts` 패키지에서 `TokenFactoryStatic` 클래스를 사용합니다
-
-```ts
-import { TokenFactoryStatic } from "@injectivelabs/sdk-ts/service";
-import { TokenType, TokenStatic } from "@injectivelabs/sdk-ts/types";
-import { tokens } from "../data/tokens.json"; // 1단계에서 다운로드한 json 파일
-
-export const tokenFactoryStatic = new TokenFactoryStatic(
-  tokens as TokenStatic[]
-);
-
-// 인스턴스화 후 dApp에서 사용을 시작할 수 있습니다
-const denom = "peggy0x...";
-const token = tokenFactoryStatic.toToken(denom);
-
-console.log(token);
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens?network=mainnet&page=1&limit=100' \
+  | jq '{pagination, tokens: .data}'
 ```
 
-`TokenFactoryStatic`을 사용할 때 고려해야 할 몇 가지 에지 케이스가 있습니다:
+Bank 또는 마켓 denom을 알고 있다면 전체 denom으로 조회합니다. 응답에는 각 자산의 `denom`과 `token`이 포함됩니다. `token`이 null이면 API에 일치하는 레코드가 없는 것입니다.
 
-- [토큰 목록](https://github.com/InjectiveLabs/injective-lists)에 존재하지 않는 denom에 대한 토큰 메타데이터를 쿼리하려고 하면 `TokenFactoryStatic`이 undefined를 반환합니다. 그렇다면 [CONTRIBUTION 가이드](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md)를 따라 패키지에 토큰 메타데이터 정보를 추가해야 합니다.
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens/lookup' \
+  -H 'Content-Type: application/json' \
+  --data '{"network":"mainnet","denoms":["inj","erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a"]}' \
+  | jq '.data'
+```
+
+잔액은 전체 Bank `denom`, 현물 마켓은 `base_denom`과 `quote_denom`, 파생상품 마켓은 `quote_denom`을 사용합니다. 자산은 온체인 denom과 토큰 페어로 식별하고 표시 데이터는 전체 denom으로 매칭합니다.
+
+토큰 API는 인덱싱된 메타데이터를 읽습니다. 온체인 메타데이터를 추가하거나 수정하려면 [토큰 관리자 또는 거버넌스 절차](/ko/developers/assets/token-metadata)를 따르세요.

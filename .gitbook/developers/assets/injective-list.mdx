@@ -1,32 +1,24 @@
 ---
-title: Injective List
-updatedAt: "2025-12-23"
+title: Token API
+updatedAt: "2026-12-15"
 ---
 
-We have moved the on-chain denoms token metadata to the [injective-list](https://github.com/InjectiveLabs/injective-lists) repository. This repository will aggregate data from several sources and produce a comprehensive token metadata master list.
+Use the [BFF Token API](https://bff-api.injective.network/api/v1/tokens) for display metadata such as names, symbols, and logos. The list is paginated. Set `network` to match the chain you are querying.
 
-Here is an example of how to integrate injective-list with the TokenFactoryStatic class:
-
-1. Download the [Injective list JSON file](https://github.com/InjectiveLabs/injective-lists?tab=readme-ov-file#-usage) from GitHub
-
-2. Use the `TokenFactoryStatic` class from the `sdk-ts` package
-
-```ts
-import { TokenFactoryStatic } from "@injectivelabs/sdk-ts/service";
-import { TokenType, TokenStatic } from "@injectivelabs/sdk-ts/types";
-import { tokens } from "../data/tokens.json"; // json file downloaded from step 1
-
-export const tokenFactoryStatic = new TokenFactoryStatic(
-  tokens as TokenStatic[]
-);
-
-// After instantiating, we can start using it in our dApp
-const denom = "peggy0x...";
-const token = tokenFactoryStatic.toToken(denom);
-
-console.log(token);
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens?network=mainnet&page=1&limit=100' \
+  | jq '{pagination, tokens: .data}'
 ```
 
-There are few edge cases that we have to consider while using the `TokenFactoryStatic`:
+When you already have a bank or market denom, use the exact lookup. The response contains a `denom` and a `token` for each requested asset. A null `token` means the API has no matching record.
 
-- If you are trying to query token metadata for a denom that doesn't exist in the [list of tokens](https://github.com/InjectiveLabs/injective-lists) the `TokenFactoryStatic` will return undefined. If so, you should follow our [CONTRIBUTION guide](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) to add the token metadata information in the package.
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens/lookup' \
+  -H 'Content-Type: application/json' \
+  --data '{"network":"mainnet","denoms":["inj","erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a"]}' \
+  | jq '.data'
+```
+
+For balances, pass the full bank `denom`. For spot markets, pass both `base_denom` and `quote_denom`. For derivative markets, pass `quote_denom`. Use on-chain denoms and token pairs for asset identity, and match BFF results by denom for display.
+
+The Token API reads indexed metadata. To add or update on-chain metadata, follow the [token admin or governance workflow](/developers/assets/token-metadata).

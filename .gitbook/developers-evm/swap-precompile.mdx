@@ -121,6 +121,7 @@ interface ISwapModule {
 
 - `marketId` is a `0x`-prefixed, 32-byte spot market ID passed as an ABI `string`.
 - `tokenIn` selects the input side for exact input. `tokenOut` selects the asset to receive for exact output. Use the zero address for native INJ. Other tokens resolve through a [registered ERC20 pair](/developers-evm/erc20-module) or an EVM-native MTS `erc20:` denom on v1.21.
+- Resolve the market's full `base_denom` and `quote_denom` before building calldata. The [mainnet INJ/USDC example](/developers-defi/denom-and-bank#query-the-chain) shows the market and token-pair queries. Use the [Token API](/developers/assets/injective-list) for labels and logos.
 - Amounts use the token’s smallest units. For example, 10 USDC is `10000000`. Use output units for `minOut` and input units for `maxAmountIn`.
 - `recipient` defaults to the caller when set to the zero address. The precompile spends the immediate caller’s bank balance, including when a contract calls it. Invoke it with zero transaction value. ERC20 approval is unnecessary.
 - `deadline` is a Unix timestamp in seconds. Set it to zero to disable the time check.

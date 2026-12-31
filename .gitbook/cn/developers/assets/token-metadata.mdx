@@ -1,6 +1,6 @@
 ---
 title: Token 元数据
-updatedAt: "2026-02-13"
+updatedAt: "2026-12-15"
 ---
 
 Injective 上的资产以 denom 表示。Denom（及其数量）不是人类可读的，这就是为什么我们需要有一种方式为特定 denom "附加"代币元数据信息。
@@ -13,13 +13,10 @@ Injective 上的资产以 denom 表示。Denom（及其数量）不是人类可�
 * **保险基金 Denom** - 这些 denom 代表在 Injective 上创建的保险基金的代币份额。它们的格式为 `share{id}`
 * **Factory Denom** - 这些 denom 代表 Cosmwasm 上 CW20 代币在 Injective 原生 bank 模块上的表示。它们的格式为 `factory/{CW20_ADAPTER_CONTRACT}/{CW20_CONTRACT_ADDRESS}`，其中 `CW20_ADAPTER_CONTRACT` 是执行 CW20 和原生 Bank 模块之间转换的适配器合约地址。
 
-我们在 [injective-lists](https://github.com/InjectiveLabs/injective-lists/tree/master/tokens) 仓库中维护链下代币元数据列表以便更快访问。
+## 添加或更新链上元数据
 
-## Token 验证
+如果 denom 有管理员，由当前管理员提交 `MsgSetDenomMetadata`。如果没有管理员，请通过治理提案执行同一消息，例如 Peggy 或 IBC denom。EVM 原生 MTS 代币也可以由代币合约调用 Bank 预编译的 `setMetadata`，并由合约控制管理员权限。已设定的非零小数位数无法通过 `MsgSetDenomMetadata` 更改。请参见[命令和治理提案示例](/developers/assets/token-metadata#setting-on-chain-metadata)。
 
-验证你的代币元数据可以通过几种方式完成。以下是验证级别及其含义：
+## 查询元数据
 
-* **Verified** → 你的资产元数据已**提交并验证**到 `@injectivelabs/token-metadata` 包。你可以在[这里](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md)找到如何将代币元数据添加到包的教程。
-* **Internal** → 你的资产元数据已使用 `MsgSetDenomMetadata` 消息在链上验证，如[这里](/developers-native/examples/token-factory)所述。
-* **External** → 你的资产元数据已在某些外部来源（如 Ethereum 的合约详情等）上验证。
-* **Unverified** → 你的资产元数据尚未在任何地方提供。
+交易或提案执行后，先[查询链上数据](/cn/developers-defi/denom-and-bank)验证变更，再通过[代币 API](/cn/developers/assets/injective-list)查询同一网络和 denom 的展示元数据。API 只读，索引可能晚于链上更新。展示字段的人工补充和代币验证状态与 Bank 元数据更新分开。

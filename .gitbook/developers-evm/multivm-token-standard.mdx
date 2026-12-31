@@ -80,6 +80,8 @@ registry entry. Their denom is always `erc20:` followed by the checksummed contr
 2. [**Deploy on the Injective EVM**](/developers-evm/smart-contracts/). The contract interacts with the
    Bank precompile, and its first mint creates the `erc20:0x...` denom.
 
+If your token needs transfer restrictions or compliance hooks, see [Permissioned MTS Tokens](/developers-evm/permissioned-multivm-token#prepare-hooks-before-registration) for the namespace setup and the DSToken deployment order.
+
 ### Pairing an existing denom
 
 Submit `MsgCreateTokenPair` for the bank denom. Leave the ERC20 address empty to have the chain deploy

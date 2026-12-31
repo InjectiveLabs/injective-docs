@@ -1,29 +1,49 @@
 ---
 title: Bridge & Deploy a Token
-description: Bring an existing ERC-20 from Ethereum to Injective via Peggy, create an MTS token pair, and launch a spot market.
-updatedAt: "2026-10-12"
+description: Compare routes to Injective from Ethereum, Solana, IBC chains, and other networks. Follow the Peggy walkthrough to make an Ethereum ERC-20 available on Injective EVM.
+updatedAt: "2026-12-31"
 ---
 
-This guide walks through bringing an existing ERC-20 token from Ethereum to Injective and making it fully operational - visible in MetaMask, tradeable on the native orderbook, and composable with DeFi protocols.
+If you already hold a token on another network, start with **what you want to receive on Injective**. A bridge can move an asset between networks. A cross-chain swap can also trade it for a different asset along the way.
 
-## What You Get Out of the Box
+For example, [this Solana walkthrough](https://injective.com/blog/how-to-bridge-from-solana-to-injective-using-phantom) starts with SOL and ends with INJ. If you need SOL on Injective, look for a quote that delivers the specific version of SOL your app accepts.
 
-<CardGroup cols={2}>
-  <Card title="Peggy Bridge" icon="bridge" href="/developers-native/bridges/ethereum">
-    Decentralized, validator-operated bridge between Ethereum and Injective. Your ERC-20 becomes a native Injective denom.
-  </Card>
-  <Card title="MultiVM Token Standard" icon="arrows-repeat" href="/developers-evm/multivm-token-standard">
-    One token, one balance across EVM and Native Injective. MetaMask, Solidity contracts, and native modules all see the same asset.
-  </Card>
-  <Card title="Native CLOB" icon="chart-line" href="/developers-native/injective/exchange">
-    Launch a spot market for your token in one transaction. On-chain orderbook with maker rebates and FBA protection.
-  </Card>
-  <Card title="USDC Liquidity" icon="dollar-sign" href="/developers-defi/usdc-stablecoin">
-    Native USDC already live on Injective via CCTP. Pair your token against USDC for instant liquidity.
-  </Card>
-</CardGroup>
+Creating a new native token is a separate workflow. See [Launch a Token](/developers-defi/token-launch) for TokenFactory. If your token already lives on Injective and you want to use it from the EVM, check its [MultiVM token pair](/developers-evm/multivm-token-standard).
 
-## Step by Step
+## Choose a route
+
+[Injective One](https://one.injective.com/) lets you compare quotes for supported pairs. Select your source network, token, and amount, then check the destination asset. You can also check the services below directly. Routes depend on the asset, direction, size, and available liquidity.
+
+| Starting point | Where to look | What to check |
+| --- | --- | --- |
+| Ethereum ERC-20 | [Injective Bridge](https://bridge.injective.network/) or the [Peggy walkthrough](#ethereum-through-peggy) | Use Peggy when you need the Injective bank token identified by the Ethereum contract as `peggy0x…`. Other routes can deliver a different token. |
+| Native USDC | [Injective USDC Bridge](https://bridge.injective.network/cctp/) or [CCTP.io](https://www.cctp.io/) | Check [Circle’s supported networks](https://developers.circle.com/crosschain-transfers/supported-blockchains) and confirm both sides use native USDC. [How CCTP works](/developers-defi/usdc-stablecoin) |
+| Solana | [Injective One](https://one.injective.com/) or [deBridge](https://app.debridge.com/) | Check the Solana mint. For [INJ on Solana](https://injective.com/blog/inj-on-solana), look for a LayerZero quote for INJ in either direction. For SOL or another token, check whether the quote includes a swap. |
+| IBC chains | [Skip Go](https://go.skip.build/) or an [IBC transfer](/developers-native/examples/ibc) from a compatible wallet | Verify the channel and transfer path. Different paths can produce different `ibc/…` identifiers for the same symbol. |
+| Base, Arbitrum, BNB Smart Chain, or another EVM network | Compare [Jumper by LI.FI](https://jumper.xyz/), [deBridge](https://app.debridge.com/), and [Skip Go](https://go.skip.build/) | Check which services quote your exact pair. A route into INJ or USDC can include a swap. |
+| A token connected through LayerZero | [Stargate](https://stargate.finance/) | Check whether the issuer has connected that token on both networks. [Stargate on Injective](https://injective.com/blog/stargate-expands-to-injective-bringing-cross-chain-liquidity-and-w-eth) |
+| A Wormhole-wrapped asset or pending transfer | [Portal](https://portalbridge.com/) and [Wormhole’s support matrix](https://wormhole.com/docs/products/connect/reference/support-matrix/) | Check the original transfer and whether it needs manual redemption. Verify support for the exact wrapped asset before starting a new transfer. |
+
+### Compare two routes for the same token
+
+Suppose you hold INJ on BNB Smart Chain and want native INJ on Injective. Look up the BNB Smart Chain contract in your wallet, then search for that exact asset on Skip Go and deBridge. On Skip Go, check for `inj` on `injective-1`. On deBridge, choose Injective EVM (chain ID `1776`) and check that the output is native INJ. A network selection alone does not confirm the token or guarantee a quote.
+
+### Check the quote before sending
+
+1. **Identify the source token.** Copy the contract address, Solana mint, or full bank denomination from the source network’s explorer. A symbol alone can refer to several assets.
+2. **Match the output to your app.** Compare the quoted destination token with the contract or bank denomination the receiving app accepts. For example, if a market requires native INJ, confirm the output is INJ even if the destination already says Injective.
+3. **Check the recipient and costs.** Use the address format the route requests, such as `inj1…` or `0x…`. Verify the network, minimum received, fees, gas requirements, and any claim step. Check the return route separately if you need one.
+4. **Track delivery.** Save the source transaction hash and provider order ID. Follow the provider’s status page and verify the destination balance. If the transfer is pending, check for a claim or redemption before sending again.
+
+If you only need to move funds, you can stop once the expected balance arrives. The remaining steps are for developers bringing an Ethereum ERC-20 to Injective through Peggy.
+
+## Ethereum through Peggy
+
+This example shows how to bridge a token, make it available to EVM applications, and check the metadata that wallets display. A market listing is optional.
+
+<Note>
+The commands below use Injective testnet (`injective-888`). Use Sepolia test tokens and the corresponding testnet bridge contracts. The public routing apps above may only offer mainnet routes. Frontier is a separate test network.
+</Note>
 
 <img src="/img/bridge-deploy-flow.svg" alt="Bridge and deploy flow: Ethereum to Injective" />
 
@@ -38,14 +58,22 @@ On Ethereum, two transactions:
 The first bridge transaction for a given ERC-20 automatically creates the denom on Injective as `peggy0x{CONTRACT_ADDRESS}`.
 
 <Info>
-Peggo relayers typically process deposits within 2 minutes. You can verify your balance via the [Injective testnet explorer](https://testnet.explorer.injective.network) or the REST API.
+After the deposit is relayed, verify your balance via the [Injective testnet explorer](https://testnet.explorer.injective.network) or the REST API.
 </Info>
 
 For full details, see the [Peggy bridge guide](/developers-native/bridges/ethereum).
 
 ### 2. Create MTS Token Pair
 
-Create a token pair to make your Peggy denom accessible from the EVM side (MetaMask, Solidity contracts, Blockscout).
+Use this query to check for an existing pair or verify a newly created one:
+
+```bash
+curl --fail --silent --show-error --get \
+  "https://testnet.sentry.lcd.injective.network/injective/erc20/v1beta1/token_pair_by_denom" \
+  --data-urlencode "bank_denom=peggy0xYOUR_TOKEN_ADDRESS" | jq
+```
+
+If a pair already exists, use its ERC-20 address. If the query confirms there is no pair, create one to make the asset available to EVM wallets and contracts. Replace the sample denom with the exact denom from the deposit.
 
 ```bash
 injectived tx erc20 create-token-pair \
@@ -67,14 +95,6 @@ For Peggy denoms, **anyone** can create the token pair - no admin required. The 
 ownerless `FixedSupplyBankERC20`, and a custom `--erc20` address is rejected on this path. That pairing
 of properties is deliberate: anyone can make a bridged token usable in the EVM, and nobody can attach
 their own contract to a denom they do not control.
-
-After the transaction succeeds, resolve the new ERC20 address directly:
-
-```bash
-curl --fail --silent --show-error --get \
-  "https://testnet.sentry.lcd.injective.network/injective/erc20/v1beta1/token_pair_by_denom" \
-  --data-urlencode "bank_denom=peggy0xYOUR_TOKEN_ADDRESS" | jq
-```
 
 For template selection, validation rules, and mint and burn authority, see the
 [ERC20 Module](/developers-evm/erc20-module) reference. For the model behind it, see
@@ -98,7 +118,7 @@ fails with `cannot update denom metadata decimals`. Confirm the value against th
 
 **For [TokenFactory denoms](/developers-native/injective/tokenfactory) (`factory/...`):** The denom admin can call `MsgSetDenomMetadata` directly. See [TokenFactory examples](/developers-native/examples/token-factory).
 
-**For frontend display in Injective dApps:** Submit your token to [injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md). This is separate from on-chain metadata and does not affect MetaMask or Blockscout.
+**For frontend display:** Query the [BFF Token API](https://bff-api.injective.network/api/v1/tokens) by network and the full bridged denom. See [Token API](/developers/assets/injective-list) for a lookup example.
 
 ## What You Can Do Next
 
@@ -127,4 +147,4 @@ Once your token is live on Injective with MTS (after Step 3), these are all inde
 
 ## Working Example
 
-The [ACME bridge example](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/acme-bridge) provides a complete working codebase that covers every step above - from deploying an ERC-20 on Sepolia through creating the MTS token pair and setting metadata.
+The [ACME bridge example](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/acme-bridge) covers the Peggy walkthrough - from deploying an ERC-20 on Sepolia through creating the MTS token pair and setting metadata.

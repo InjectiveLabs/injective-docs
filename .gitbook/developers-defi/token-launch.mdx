@@ -99,7 +99,7 @@ injectived tx tokenfactory set-denom-metadata \
   6 false $TX
 ```
 
-The command takes ten positional arguments. The final one permanently disables admin burn when `true`.
+Run the command as the current denom admin. When a denom has no admin, governance sets its metadata through a proposal. The command takes ten positional arguments. The final one permanently disables admin burn when `true`.
 
 [Token metadata](/developers/assets/token-metadata) documents the individual fields.
 
@@ -145,10 +145,7 @@ than `BURN` where a namespace exists. See
 
 ## Discovery
 
-On-chain metadata does not make a token appear in dApp frontends, which read from registries.
-[injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) supplies
-logos and labels across Injective dApps, and is documented at
-[Injective List](/developers/assets/injective-list).
+After setting on-chain metadata, query the [BFF Token API](https://bff-api.injective.network/api/v1/tokens) using the token's full denom and network. The API serves indexed data and curated display metadata. See [Token Metadata](/developers/assets/token-metadata) for the admin or governance workflow and [Token API](/developers/assets/injective-list) for integration examples.
 
 Symbols are not unique across tokens. Integration instructions identify an asset unambiguously only
 by network, bank denom and ERC20 address.

@@ -11,61 +11,37 @@ updatedAt: "2026-02-13"
 
 此消息用于通过 [peggy 合约](https://etherscan.io/address/0xF955C57f9EA9Dc8781965FEaE0b6A2acE2BAD6f3#code) 从 Injective Chain 提取资金，在此过程中，资金将在 injective 链上销毁并从 peggy 合约分发到以太坊地址。
 
-请注意，此交易将收取 10 美元的跨链桥费用，以支付以太坊 gas 费用，这是在标准 INJ 交易费用之外的费用。
+使用完整的 Peggy Bank denom，并在链上验证金额单位。桥接费用使用当前报价并以最小单位表示。[代币 API](/cn/developers/assets/injective-list)提供展示元数据。
 
 ```ts
-import { ChainId } from '@injectivelabs/ts-types'
-import { toBigNumber, toChainFormat } from '@injectivelabs/utils'
+import { toChainFormat } from '@injectivelabs/utils'
 import { MsgSendToEth } from '@injectivelabs/sdk-ts/core/modules'
 import { MsgBroadcasterWithPk } from '@injectivelabs/sdk-ts/core/tx'
 import { getNetworkEndpoints, Network } from '@injectivelabs/networks'
-import { TokenPrice, TokenStaticFactory } from '@injectivelabs/sdk-ts/service'
-// 参考 https://github.com/InjectiveLabs/injective-lists
-import { tokens } from '../data/tokens.json'
+import { ChainGrpcBankApi } from '@injectivelabs/sdk-ts/client/chain'
 
-export const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[])
-
-const tokenPriceMap = new TokenPrice(Network.Mainnet)
-const tokenService = new TokenService({
-  chainId: ChainId.Mainnet,
-  network: Network.Mainnet,
-})
-
-const ETH_BRIDGE_FEE_IN_USD = 10
-const endpointsForNetwork = getNetworkEndpoints(Network.Mainnet)
-
-const tokenSymbol = 'INJ'
-const tokenMeta = tokenStaticFactory.toToken(tokenSymbol)
-
-const amount = 1
-const injectiveAddress = 'inj1...'
-const destinationAddress = '0x...' // 以太坊地址
-const tokenDenom = `peggy${tokenMeta.erc20.address}`
-
-if (!tokenMeta) {
-  return
-}
-
-const tokenUsdPrice = tokenPriceMap[tokenMeta.coinGeckoId]
-const amountToFixed = toChainFormat(amount, tokenMeta.decimals).toFixed()
-const bridgeFeeInToken = toBigNumber(ETH_BRIDGE_FEE_IN_USD).dividedBy(tokenUsdPrice).toFixed()
+const network = Network.Mainnet
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc)
+const tokenDenom = 'peggy0x...'
+const metadata = await bank.fetchDenomMetadata(tokenDenom)
+const privateKey = '0x...'
 
 const msg = MsgSendToEth.fromJSON({
-  injectiveAddress,
-  address: destinationAddress,
+  injectiveAddress: 'inj1...',
+  address: '0x...',
   amount: {
     denom: tokenDenom,
-    amount: amountToFixed,
+    amount: toChainFormat('1', metadata.decimals).toFixed(0),
   },
   bridgeFee: {
     denom: tokenDenom,
-    amount: bridgeFeeInToken,
+    amount: 'BRIDGE_FEE_IN_BASE_UNITS',
   },
 })
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Mainnet,
+  network,
 }).broadcast({
   msgs: msg,
 })

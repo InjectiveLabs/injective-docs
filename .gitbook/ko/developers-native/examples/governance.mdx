@@ -111,16 +111,17 @@ const txHash = await new MsgBroadcasterWithPk({
 
 이 메시지를 사용하여 새로운 spot 마켓을 제안할 수 있습니다. 티커가 정확한지 확인하고 기본 자산 denom 다음에 견적 자산 denom을 제공하세요. 기본 denom은 거래하려는 자산을 나타내고 견적 denom은 기본 자산이 표시되는 자산을 나타냅니다. 예를 들어 INJ/USDT 마켓에서는 USDT를 사용하여 INJ를 사고 팔게 됩니다.
 
+예제에서는 거래 단위에 온체인 Bank 메타데이터를 사용합니다. 표시 이름은 [토큰 API](/ko/developers/assets/injective-list)에서 전체 denom으로 조회합니다.
+
 ```ts
-import { TokenStaticFactory } from "@injectivelabs/sdk-ts/service";
-import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { toChainFormat, toHumanReadable } from "@injectivelabs/utils";
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
+import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { MsgSubmitProposalSpotMarketLaunch } from "@injectivelabs/sdk-ts/core/modules";
-// https://github.com/InjectiveLabs/injective-lists 참조
-import { tokens } from "../data/tokens.json";
 
-const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[]);
+const network = Network.Testnet;
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc);
 
 const denom = "inj";
 const privateKey = "0x...";
@@ -140,12 +141,12 @@ const market = {
   minQuantityTickSize: "0.001",
 };
 
-const baseDenom = tokenStaticFactory.toToken(market.baseDenom);
-const quoteDenom = tokenStaticFactory.toToken(market.quoteDenom);
-const marketWithDecimals: SpotMarketLaunchProposal = {
+const baseMetadata = await bank.fetchDenomMetadata(market.baseDenom);
+const quoteMetadata = await bank.fetchDenomMetadata(market.quoteDenom);
+const marketWithDecimals = {
   ...market,
-  baseTokenDecimals: baseDenom ? baseDenom.decimals : 18,
-  quoteTokenDecimals: quoteDenom ? quoteDenom.decimals : 6,
+  baseTokenDecimals: baseMetadata.decimals,
+  quoteTokenDecimals: quoteMetadata.decimals,
 };
 
 const marketWithTickSizes = {
@@ -171,7 +172,7 @@ const message = MsgSubmitProposalSpotMarketLaunch.fromJSON({
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Testnet,
+  network,
 }).broadcast({
   msgs: message,
 });
@@ -182,19 +183,14 @@ const txHash = await new MsgBroadcasterWithPk({
 이 메시지를 사용하여 새로운 perpetual 마켓을 제안할 수 있습니다. perpetual futures 계약 또는 perp는 사용자가 실제로 기초 자산을 소유하지 않고도 기초 자산의 가치를 사고 팔 수 있게 하는 파생 선물 계약입니다. 이 메시지를 사용하여 지정된 토큰 쌍에 대한 perp 마켓을 생성할 수 있습니다.
 
 ```ts
-import {
-  TokenStaticFactory,
-  MsgBroadcasterWithPk,
-  MsgSubmitProposalPerpetualMarketLaunch,
-} from "@injectivelabs/sdk-ts/core/modules";
 import { toChainFormat } from "@injectivelabs/utils";
-import { TokenStaticFactory } from "@injectivelabs/sdk-ts/service";
-import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-// https://github.com/InjectiveLabs/injective-lists 참조
-import { tokens } from "../data/tokens.json";
+import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
+import { MsgSubmitProposalPerpetualMarketLaunch } from "@injectivelabs/sdk-ts/core/modules";
 
-const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[]);
+const network = Network.Testnet;
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc);
 
 const denom = "inj";
 const privateKey = "0x...";
@@ -219,10 +215,10 @@ const market = {
   minQuantityTickSize: "0.01",
 };
 
-const quoteDenom = await tokenStaticFactory.toToken(market.quoteDenom);
+const quoteMetadata = await bank.fetchDenomMetadata(market.quoteDenom);
 const marketWithDecimals = {
   ...market,
-  quoteTokenDecimals: quoteDenom ? quoteDenom.decimals : 6,
+  quoteTokenDecimals: quoteMetadata.decimals,
 };
 
 const marketWithTickSizes = {
@@ -244,7 +240,7 @@ const message = MsgSubmitProposalPerpetualMarketLaunch.fromJSON({
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Testnet,
+  network,
 }).broadcast({
   msgs: message,
 });
