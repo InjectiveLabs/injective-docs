@@ -1,7 +1,9 @@
 ---
 title: 安装 injectived
-updatedAt: "2026-02-13"
+updatedAt: "2026-12-31"
 ---
+
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
 
 ## 平台兼容性指南
 
@@ -18,7 +20,7 @@ updatedAt: "2026-02-13"
 
 ## 使用预构建二进制文件入门
 
-Linux x86_64 用户请从 [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases) 下载二进制文件。测试网版本带有 `-beta` 标记，目前最新版本为 `v1.21.0-beta.2`。主网即将升级到 `v1.21.0`。如需立即同步，请选择目标网络当前运行的版本，并在解压 `linux-amd64.zip` 前核对校验和。
+Linux x86_64 用户请在[主网](https://chain.injective.network)或[测试网](https://chain.injective.network/testnet)确认当前版本，从 [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases) 下载对应的 `linux-amd64.zip`，解压前核对校验和。
 
 ```bash
 unzip linux-amd64.zip
@@ -32,8 +34,6 @@ injectived version
 
 ## 使用 Docker 入门
 
-本地开发也可以使用已发布的 Docker 镜像。请选择示例所需的版本标签。
+以下示例使用 inj-examples 本地网络的镜像。请根据示例选择版本。 在单独的工作目录中用 Bash 或 Zsh 运行下列命令。后续命令使用同一终端和目录。Docker 将当前目录挂载到 `/work`，并把配置和密钥保存在 `./.injectived`。请勿将该目录提交到版本库。
 
-```bash
-docker run --rm injectivelabs/injective-core:v1.21.0 injectived version
-```
+<InjectivedDocker />

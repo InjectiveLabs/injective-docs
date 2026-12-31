@@ -1,7 +1,9 @@
 ---
 title: アーカイブノードのセットアップとリカバリ
-updatedAt: "2026-09-01"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
 
 Injectiveアーカイブノードのセットアップ、設定、およびリカバリのガイドです。ゲートウェイプロキシの背後にセグメント化されたアーカイブノード群をデプロイする方法に加え、協調アップグレードや予定外のチェーン停止後にアーカイブノードを復旧する方法を説明します。
 
@@ -96,19 +98,27 @@ curl -s "https://injective-snapshots.s3.amazonaws.com/?prefix=mainnet/subnode/&d
 
 ## セットアップ手順
 ### アーカイブセグメントをホストする各ノードで実行：
-#### 1. セットアップに必要な履歴を含むアーカイブセグメントをダウンロードします
+#### 1. Docker
+
+上の表からスナップショットと対応する Docker タグを選び、各区間に新しいディレクトリを使います。Linux ホストの RPC、REST、gRPC へのアクセスはプライベートゲートウェイに限定します。
+
 ```bash
-# SNAPSHOT_DIR matches the "Snapshot Dir" column in the table above (0073, 138150)
-aws s3 cp --no-sign-request --recursive s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR $INJ_HOME
+printf 'Snapshot directory: '
+read -r SNAPSHOT_DIR </dev/tty
+export INJ_HOME="$HOME/injective-archive/${SNAPSHOT_DIR:?Set SNAPSHOT_DIR}"
+printf 'Matching Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
 ```
 
-#### 2. 上記の表に基づいて、適切なinjectiveバイナリまたはイメージタグをダウンロードまたは設定します
+<NodeDocker />
 
-#### 3. 設定フォルダを生成します
 ```bash
-injectived init $MONIKER --chain-id injective-1 --home $INJ_HOME --overwrite
+injectived init "archive-$SNAPSHOT_DIR" --chain-id injective-1 &&
+  aws s3 cp --no-sign-request --recursive \
+    "s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR/" "$INJ_HOME/"
 ```
-#### 4. app.tomlファイルでプルーニングを無効化し、config.tomlファイルでp2pをブロックし、ログレベルをerrorに設定します。
+
+#### 2. app.tomlファイルでプルーニングを無効化し、config.tomlファイルでp2pをブロックし、ログレベルをerrorに設定します。
 
 これにより、データがプルーニングされず、ノードが停止状態を維持することが保証されます。ログレベルをerrorに設定するとディスク操作が減り、パフォーマンスが向上します。
 
@@ -125,7 +135,7 @@ awk '
     section == "[p2p]" {
     if ($1 ~ /^laddr/) $0 = "laddr = \"tcp://0.0.0.0:26656\""
     if ($1 ~ /^max_num_inbound_peers/) $0 = "max_num_inbound_peers = 0"
-    if ($1 ~ /^min_num_inbound_peers/) $0 = "min_num_inbound_peers = 0"
+    if ($1 ~ /^max_num_outbound_peers/) $0 = "max_num_outbound_peers = 0"
     if ($1 ~ /^pex/) $0 = "pex = false"
     if ($1 ~ /^seed_mode/) $0 = "seed_mode = false"
     }
@@ -139,9 +149,11 @@ awk '
 sed -i 's/^log_level *= *.*/log_level = "error"/' $INJ_HOME/config/app.toml
 ```
 
-#### 5. ノードを起動します
+#### 3. ノードを起動します
 ```bash
-injectived start --home $INJ_HOME
+docker run --rm --network host --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  "$INJ_IMAGE" injectived start --home /node
 ```
 
 ### Gateway設定

@@ -1,34 +1,45 @@
 ---
 title: Bridge & Deploy a Token
-description: Compare routes to Injective from Ethereum, Solana, IBC chains, and other networks. Follow the Peggy walkthrough to make an Ethereum ERC-20 available on Injective EVM.
+description: Compare transfers and swaps between Injective and Ethereum, Solana, IBC chains and other networks. Follow the Peggy walkthrough to make an Ethereum ERC-20 available on Injective EVM.
 updatedAt: "2026-12-31"
 ---
 
-If you already hold a token on another network, start with **what you want to receive on Injective**. A bridge can move an asset between networks. A cross-chain swap can also trade it for a different asset along the way.
+import { AddressPopup, AddressConverter, convertAddress } from "/snippets/address-converter.jsx"
 
-For example, [this Solana walkthrough](https://injective.com/blog/how-to-bridge-from-solana-to-injective-using-phantom) starts with SOL and ends with INJ. If you need SOL on Injective, look for a quote that delivers the specific version of SOL your app accepts.
+Start with **what you want to receive on the destination network**. A bridge can move an asset between networks. A cross-chain swap can also trade it for a different asset along the way.
 
 Creating a new native token is a separate workflow. See [Launch a Token](/developers-defi/token-launch) for TokenFactory. If your token already lives on Injective and you want to use it from the EVM, check its [MultiVM token pair](/developers-evm/multivm-token-standard).
 
 ## Choose a route
 
-[Injective One](https://one.injective.com/) lets you compare quotes for supported pairs. Select your source network, token, and amount, then check the destination asset. You can also check the services below directly. Routes depend on the asset, direction, size, and available liquidity.
+Check that the provider supports your token, networks and direction. Compare quotes for the same amount.
 
-| Starting point | Where to look | What to check |
-| --- | --- | --- |
-| Ethereum ERC-20 | [Injective Bridge](https://bridge.injective.network/) or the [Peggy walkthrough](#ethereum-through-peggy) | Use Peggy when you need the Injective bank token identified by the Ethereum contract as `peggy0x…`. Other routes can deliver a different token. |
-| Native USDC | [Injective USDC Bridge](https://bridge.injective.network/cctp/) or [CCTP.io](https://www.cctp.io/) | Check [Circle’s supported networks](https://developers.circle.com/crosschain-transfers/supported-blockchains) and confirm both sides use native USDC. [How CCTP works](/developers-defi/usdc-stablecoin) |
-| Solana | [Injective One](https://one.injective.com/) or [deBridge](https://app.debridge.com/) | Check the Solana mint. For [INJ on Solana](https://injective.com/blog/inj-on-solana), look for a LayerZero quote for INJ in either direction. For SOL or another token, check whether the quote includes a swap. |
-| IBC chains | [Skip Go](https://go.skip.build/) or an [IBC transfer](/developers-native/examples/ibc) from a compatible wallet | Verify the channel and transfer path. Different paths can produce different `ibc/…` identifiers for the same symbol. |
-| Base, Arbitrum, BNB Smart Chain, or another EVM network | Compare [Jumper by LI.FI](https://jumper.xyz/), [deBridge](https://app.debridge.com/), and [Skip Go](https://go.skip.build/) | Check which services quote your exact pair. A route into INJ or USDC can include a swap. |
-| A token connected through LayerZero | [Stargate](https://stargate.finance/) | Check whether the issuer has connected that token on both networks. [Stargate on Injective](https://injective.com/blog/stargate-expands-to-injective-bringing-cross-chain-liquidity-and-w-eth) |
-| A Wormhole-wrapped asset or pending transfer | [Portal](https://portalbridge.com/) and [Wormhole’s support matrix](https://wormhole.com/docs/products/connect/reference/support-matrix/) | Check the original transfer and whether it needs manual redemption. Verify support for the exact wrapped asset before starting a new transfer. |
+### Bridges and transfers
 
-### Compare two routes for the same token
+| Option | When to use it |
+| --- | --- |
+| [Injective Bridge](https://bridge.injective.network/) | Deposit into Injective or withdraw to another network. |
+| [Peggy deposits](#ethereum-through-peggy) and [withdrawals](/developers-native/examples/peggy) | Transfer an Ethereum ERC-20 between Ethereum and Injective. |
+| [IBC transfers](/developers-native/examples/ibc) | Move tokens between connected Cosmos chains. Check the channel and denom trace. |
+| [Stargate via LayerZero](https://stargate.finance/) | Bridge supported assets such as wrapped ETH. |
+| [Wormhole Portal](https://portalbridge.com/) | Transfer wrapped assets or redeem a pending transfer. Check the [support matrix](https://wormhole.com/docs/products/connect/reference/support-matrix/). |
+| [Injective USDC Bridge](https://bridge.injective.network/cctp/) and [CCTP.io](https://www.cctp.io/) | Transfer [native USDC](/developers-defi/usdc-stablecoin) between [Circle-supported networks](https://developers.circle.com/crosschain-transfers/supported-blockchains). |
 
-Suppose you hold INJ on BNB Smart Chain and want native INJ on Injective. Look up the BNB Smart Chain contract in your wallet, then search for that exact asset on Skip Go and deBridge. On Skip Go, check for `inj` on `injective-1`. On deBridge, choose Injective EVM (chain ID `1776`) and check that the output is native INJ. A network selection alone does not confirm the token or guarantee a quote.
+### Cross-chain swaps and aggregators
+
+| Option | When to use it |
+| --- | --- |
+| [Injective One](https://one.injective.com/) | Swap into an asset on Injective. |
+| [deBridge](https://app.debridge.com/) | Request a cross-chain order using Injective EVM. |
+| [Skip Go](https://go.skip.build/) | Compare transfers and swaps across IBC networks. |
+
+### Solana
+
+Check the [LayerZero route for INJ on Solana](https://injective.com/blog/inj-on-solana) and verify the mint address. The [Phantom walkthrough](https://injective.com/blog/how-to-bridge-from-solana-to-injective-using-phantom) starts with SOL and ends with INJ. If you want SOL on Injective, check which version your app accepts.
 
 ### Check the quote before sending
+
+<AddressPopup />
 
 1. **Identify the source token.** Copy the contract address, Solana mint, or full bank denomination from the source network’s explorer. A symbol alone can refer to several assets.
 2. **Match the output to your app.** Compare the quoted destination token with the contract or bank denomination the receiving app accepts. For example, if a market requires native INJ, confirm the output is INJ even if the destination already says Injective.
@@ -116,7 +127,7 @@ fails with `cannot update denom metadata decimals`. Confirm the value against th
 `decimals()` before submitting the proposal, because correcting it afterwards is not possible.
 </Warning>
 
-**For [TokenFactory denoms](/developers-native/injective/tokenfactory) (`factory/...`):** The denom admin can call `MsgSetDenomMetadata` directly. See [TokenFactory examples](/developers-native/examples/token-factory).
+**For [TokenFactory denoms](/developers-native/injective/tokenfactory) (`factory/...`):** The denom admin can call `MsgSetDenomMetadata` directly. See [TypeScript TokenFactory examples](/developers-native/examples/token-factory).
 
 **For frontend display:** Query the [BFF Token API](https://bff-api.injective.network/api/v1/tokens) by network and the full bridged denom. See [Token API](/developers/assets/injective-list) for a lookup example.
 
@@ -148,3 +159,5 @@ Once your token is live on Injective with MTS (after Step 3), these are all inde
 ## Working Example
 
 The [ACME bridge example](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/acme-bridge) covers the Peggy walkthrough - from deploying an ERC-20 on Sepolia through creating the MTS token pair and setting metadata.
+
+For more developer resources, see [Injective Tools](https://tools.injective.dev/) and the [network resources directory](/resources-index).

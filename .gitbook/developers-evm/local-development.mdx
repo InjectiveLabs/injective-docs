@@ -1,7 +1,7 @@
 ---
 title: "Local EVM Development"
 description: "Start the bootstrapped Injective EVM localnet from inj-examples and connect your wallet and development tools."
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
 Use the [bootstrapped localnet in `inj-examples`](https://github.com/InjectiveLabs/inj-examples/blob/main/examples/precompiles/README.md#local-development) to deploy Solidity contracts and test Injective’s native precompiles through Ethereum JSON-RPC. The example starts a real Injective node with pre-funded development accounts and a local Blockscout explorer.
@@ -10,11 +10,15 @@ Use Anvil or Hardhat’s in-memory chain for standard EVM unit tests. Use the In
 
 ## Start the Localnet
 
-Install Docker with Docker Compose, `jq`, and Foundry. Clone the example and initialize the chain once.
+Install Docker with Docker Compose, `make`, `jq`, and Foundry. The [setup script](https://github.com/InjectiveLabs/inj-examples/blob/main/examples/precompiles/local-dev/setup.sh) pulls the published Injective Core image and runs `injectived` inside Docker. You can skip installing the binary on your host.
+
+Set `INJ_IMAGE` once for both initialization and startup. The example below uses the localnet’s default image. Run `make local-init` only for a new chain.
 
 ```bash
 git clone https://github.com/InjectiveLabs/inj-examples.git
 cd inj-examples/examples/precompiles
+export INJ_IMAGE=injectivelabs/injective-core:v1.21.0
+docker run --rm "$INJ_IMAGE" injectived version
 make local-init
 make local-start
 ```
@@ -40,5 +44,7 @@ The setup prints instructions for accessing the funded accounts. Use those accou
 Use the [precompiles example](https://github.com/InjectiveLabs/inj-examples/blob/main/examples/precompiles/README.md#quick-start) to deploy a standard contract or a Bank-backed ERC20. If you want to start a new project, the [Foundry template](https://github.com/InjectiveLabs/inj-examples/blob/main/templates/foundry/README.md#local-development) includes the same local environment.
 
 The local chain starts with an empty swap allowlist. The [Solidity Contracts swap demo](https://github.com/InjectiveLabs/solidity-contracts/tree/ea9c54a6af1f922d2d76879c06c6cafc1362a084/demos/swap) creates and allowlists a market, seeds its order book, and exercises partial fills and input caps from a funded contract. The [`inj-examples` localnet walkthrough](https://github.com/InjectiveLabs/inj-examples/blob/main/examples/swap-precompile/README.md#full-localnet-demo) covers swaps using a TokenFactory token and its ERC20 pair.
+
+If you start a new terminal, return to the example directory and export the same `INJ_IMAGE` before restarting. For standalone CLI queries, see [Run injectived with Docker](/developers/injectived/install#getting-started-with-docker).
 
 Run `make local-stop` to stop the services. Run `make local-start` to resume with the same state.

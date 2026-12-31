@@ -8,6 +8,8 @@ Troubleshooting reference and operational guide for Injective validators and nod
 ---
 ## Before You Begin: Critical Safety Rules
 
+For [Docker deployments](/infra/upgrade-node#node-upgrade-directions), verify the host directory mounted at `/node` with `docker inspect "$NODE_NAME" --format '{{json .Mounts}}'`. Use that directory wherever these procedures refer to `~/.injectived`. Stop the container before recovery. When a procedure calls for a new binary, check the new image version and recreate the stopped container with the existing mount.
+
 <Callout icon="warning" color="#FF8C00" iconType="regular">
 
 **What to never do**

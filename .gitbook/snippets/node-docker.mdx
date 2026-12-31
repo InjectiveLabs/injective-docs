@@ -1,0 +1,13 @@
+```bash
+export INJ_IMAGE="injectivelabs/injective-core:${INJ_VERSION:?Set INJ_VERSION first}"
+mkdir -p "${INJ_HOME:?Set INJ_HOME first}"
+docker pull "$INJ_IMAGE"
+
+injectived() {
+  docker run --rm -i --user "$(id -u):$(id -g)" \
+    --mount "type=bind,src=$INJ_HOME,dst=/node" \
+    "$INJ_IMAGE" injectived --home /node "$@"
+}
+
+injectived version
+```

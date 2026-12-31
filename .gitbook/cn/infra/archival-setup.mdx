@@ -1,7 +1,9 @@
 ---
 title: 归档节点设置与恢复
-updatedAt: "2026-09-01"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
 
 Injective 归档节点的设置、配置与恢复指南。涵盖如何在网关代理之后部署分段归档节点集群，以及如何在协调升级或计划外停机后恢复归档节点。
 
@@ -96,19 +98,27 @@ curl -s "https://injective-snapshots.s3.amazonaws.com/?prefix=mainnet/subnode/&d
 
 ## 设置步骤
 ### 在托管归档段的每个节点上：
-#### 1. 使用以下命令下载你的设置所需历史记录的归档段 
+#### 1. Docker
+
+使用上表中的快照目录和对应的 Docker 标签。每个分段使用新目录。Linux 主机网络上的 RPC、REST 和 gRPC 仅允许私有网关访问。
+
 ```bash
-# SNAPSHOT_DIR matches the "Snapshot Dir" column in the table above (0073, 138150)
-aws s3 cp --no-sign-request --recursive s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR $INJ_HOME
+printf 'Snapshot directory: '
+read -r SNAPSHOT_DIR </dev/tty
+export INJ_HOME="$HOME/injective-archive/${SNAPSHOT_DIR:?Set SNAPSHOT_DIR}"
+printf 'Matching Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
 ```
 
-#### 2. 根据上表下载或设置适当的 injective 二进制文件或镜像标签
+<NodeDocker />
 
-#### 3. 生成你的配置文件夹 
 ```bash
-injectived init $MONIKER --chain-id injective-1 --home $INJ_HOME --overwrite
+injectived init "archive-$SNAPSHOT_DIR" --chain-id injective-1 &&
+  aws s3 cp --no-sign-request --recursive \
+    "s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR/" "$INJ_HOME/"
 ```
-#### 4. 在你的 app.toml 文件中禁用剪枝，并在 config.toml 文件中阻止 p2p 并将日志级别设置为 error。
+
+#### 2. 在你的 app.toml 文件中禁用剪枝，并在 config.toml 文件中阻止 p2p 并将日志级别设置为 error。
 
 这确保数据不会被剪枝，节点保持在停止状态。将日志级别设置为 error 可减少磁盘操作并提高性能。
 
@@ -125,7 +135,7 @@ awk '
     section == "[p2p]" {
     if ($1 ~ /^laddr/) $0 = "laddr = \"tcp://0.0.0.0:26656\""
     if ($1 ~ /^max_num_inbound_peers/) $0 = "max_num_inbound_peers = 0"
-    if ($1 ~ /^min_num_inbound_peers/) $0 = "min_num_inbound_peers = 0"
+    if ($1 ~ /^max_num_outbound_peers/) $0 = "max_num_outbound_peers = 0"
     if ($1 ~ /^pex/) $0 = "pex = false"
     if ($1 ~ /^seed_mode/) $0 = "seed_mode = false"
     }
@@ -139,9 +149,11 @@ awk '
 sed -i 's/^log_level *= *.*/log_level = "error"/' $INJ_HOME/config/app.toml
 ```
 
-#### 5. 运行你的节点 
+#### 3. 运行你的节点
 ```bash
-injectived start --home $INJ_HOME
+docker run --rm --network host --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  "$INJ_IMAGE" injectived start --home /node
 ```
 
 ### 网关配置

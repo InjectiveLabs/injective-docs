@@ -1,6 +1,43 @@
 ---
-title: Core
-updatedAt: "2025-12-05"
+title: Cosmos SDK Core Modules
+sidebarTitle: Overview
+description: Find core module references for accounts, assets, staking, governance and chain operations.
+updatedAt: "2026-12-31"
 ---
 
-## Core Modules
+Core modules provide the Cosmos SDK functionality shared across chains. For trading, token creation, or Ethereum integration, see [Injective custom modules](/developers-native/injective/).
+
+For example, [Bank](/developers-native/core/bank) tracks balances and transfers. [TokenFactory](/developers-native/injective/tokenfactory/) controls who can mint a new token and [Permissions](/developers-native/injective/permissions/) can restrict transfers.
+
+## Accounts and assets
+
+| Module | Use it to |
+| --- | --- |
+| [`x/auth`](/developers-native/core/auth) | Check account types, account numbers and transaction sequences. |
+| [`x/authz`](/developers-native/core/authz) | Authorize another account to execute specific messages. |
+| [`x/bank`](/developers-native/core/bank) | Send tokens, query balances and check supply. |
+| [`x/feegrant`](/developers-native/core/feegrant) | Allow another account to use a fee allowance. |
+| [`x/nft`](/developers-native/core/nft) | Look up NFT classes, ownership and transfers. |
+
+## Staking and rewards
+
+| Module | Use it to |
+| --- | --- |
+| [`x/staking`](/developers-native/core/staking) | Delegate, redelegate or undelegate stake. |
+| [`x/distribution`](/developers-native/core/distribution) | Check rewards and validator commissions. |
+| [`x/mint`](/developers-native/core/mint) | Understand how the chain issues new native staking tokens. |
+| [`x/slashing`](/developers-native/core/slashing) | Check penalties for validator misbehavior. |
+| [`x/evidence`](/developers-native/core/evidence) | See how the chain handles evidence of validator misconduct. |
+
+## Governance and chain operations
+
+| Module | Use it to |
+| --- | --- |
+| [`x/gov`](/developers-native/core/gov) | Submit proposals, deposit funds and vote. |
+| [`x/group`](/developers-native/core/group) | Define group membership and voting policies. |
+| [`x/upgrade`](/developers-native/core/upgrade) | Schedule a chain upgrade. |
+| [`x/consensus`](/developers-native/core/consensus) | Review consensus parameters. |
+| [`x/genutil`](/developers-native/core/genutil) | Prepare genesis transactions for a new chain. |
+| [`x/circuit`](/developers-native/core/circuit) | Restrict message execution during an incident. |
+| [`x/crisis`](/developers-native/core/crisis) | Check how the chain handles a broken invariant. |
+| [`x/params`](/developers-native/core/params) | Read the legacy parameter store reference. For new integrations, check each module’s parameters. |

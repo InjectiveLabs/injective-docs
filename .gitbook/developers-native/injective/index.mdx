@@ -1,6 +1,61 @@
 ---
-title: Injective
-updatedAt: "2025-12-05"
+title: Injective Custom Modules
+sidebarTitle: Overview
+description: Find the Injective module for your token, market, price feed or transaction.
+updatedAt: "2026-12-31"
 ---
 
-## Injective Modules
+Injective custom modules extend the [Cosmos SDK core modules](/developers-native/core/) with features such as token creation, trading and Ethereum compatibility.
+
+For example, use [TokenFactory](/developers-native/injective/tokenfactory/) to create a token, then use [Bank](/developers-native/core/bank) to send it or check a balance.
+
+## Tokens and transfers
+
+<Columns cols={2}>
+  <Card title="TokenFactory" icon="coins" href="/developers-native/injective/tokenfactory">
+    Create a native denom and manage its supply.
+  </Card>
+  <Card title="ERC-20" icon="link" href="/developers-native/injective/erc20">
+    Pair a bank denom with an ERC-20 contract.
+  </Card>
+  <Card title="Permissions" icon="lock" href="/developers-native/injective/permissions">
+    Control who can perform actions on a token.
+  </Card>
+  <Card title="Peggy" icon="bridge" href="/developers-native/injective/peggy">
+    Bridge ERC-20 tokens between Ethereum and Injective.
+  </Card>
+</Columns>
+
+## Markets and price feeds
+
+<Columns cols={2}>
+  <Card title="Exchange" icon="chart-line" href="/developers-native/injective/exchange">
+    Create markets and place spot or derivatives orders.
+  </Card>
+  <Card title="Oracle" icon="satellite-dish" href="/developers-native/injective/oracle">
+    Look up price feeds used by markets.
+  </Card>
+  <Card title="OCR" icon="tower-broadcast" href="/developers-native/injective/ocr">
+    Configure Chainlink feeds and submit off-chain reports.
+  </Card>
+  <Card title="Insurance" icon="shield" href="/developers-native/injective/insurance">
+    Create or underwrite insurance funds for derivatives markets.
+  </Card>
+  <Card title="Auction" icon="gavel" href="/developers-native/injective/auction">
+    Bid on baskets of tokens collected from trading fees.
+  </Card>
+</Columns>
+
+## Execution and fees
+
+<Columns cols={2}>
+  <Card title="EVM" icon="code" href="/developers-native/injective/evm">
+    See how Injective processes Ethereum transactions.
+  </Card>
+  <Card title="Transaction fees" icon="gas-pump" href="/developers-native/injective/txfees">
+    Check how the fee market adjusts the base fee.
+  </Card>
+  <Card title="Transaction lanes" icon="layer-group" href="/developers-native/injective/lanes">
+    See how the Block SDK groups transactions in the mempool.
+  </Card>
+</Columns>

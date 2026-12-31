@@ -1,6 +1,6 @@
 ---
 title: injectived 사용하기
-updatedAt: "2026-03-03"
+updatedAt: "2026-12-31"
 ---
 
 다음 페이지에서는 Injective에 연결하는 명령줄 인터페이스인 `injectived`를 통해 수행할 수 있는 작업을 설명합니다. `injectived`를 사용하여 스마트 컨트랙트 업로드, 데이터 쿼리, 스테이킹 활동 관리, 거버넌스 제안 작업 등을 통해 Injective 블록체인과 상호 작용할 수 있습니다.
@@ -9,48 +9,19 @@ updatedAt: "2026-03-03"
 
 ### injectived가 설치되었는지 확인
 
-자세한 내용은 [injectived 설치](/developers/injectived/install/)를 참조하세요. `injectived`를 성공적으로 설치했다면 다음 명령을 실행할 수 있어야 합니다:
+자세한 내용은 [injectived 설치](/ko/developers/injectived/install/)를 참조하세요. `injectived`를 성공적으로 설치했다면 다음 명령을 실행할 수 있어야 합니다:
 
 ```bash
 injectived version
 ```
 
-홈 디렉토리를 적절히 사용하도록 명령을 조정하세요.
-
 ```bash
-injectived keys list --home ~/.injective
+injectived keys list
 ```
 
 ### Docker화된 CLI 사용
 
-Docker에서 실행하는 경우 홈 디렉토리를 컨테이너에 마운트해야 합니다.
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
-
-Docker화된 CLI를 사용하여 키를 추가하는 것은 간단합니다.
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys add my_key --home /root/.injective
-```
-
-해당 명령의 분석은 다음과 같습니다:
-
-* docker는 `injectivelabs/injective-core:v1.14.1` 이미지를 실행합니다
-* `injectived`는 컨테이너 내에서 CLI를 실행하는 명령입니다
-* `keys add`는 키를 추가하는 명령입니다
-* `my_key`는 키의 이름입니다
-* `--home /root/.injective`는 컨테이너 내부의 CLI 홈 디렉토리입니다
-* `-v ~/.injective:/root/.injective`는 호스트의 `~/.injective` 디렉토리를 컨테이너의 `/root/.injective` 디렉토리에 마운트합니다.
-
-키 쌍이 생성되어 컨테이너의 `/root/.injective/keyring-file` 디렉토리에 저장되며, 이는 호스트의 `~/.injective/keyring-file` 디렉토리와 동일합니다.
-
-다음을 실행하여 모든 키를 나열할 수 있습니다:
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
+[설치 안내](/ko/developers/injectived/install)에 따라 Docker 또는 Linux 바이너리를 사용하세요. 별도 작업 디렉터리에서 Bash 또는 Zsh로 실행하세요. 이후에도 같은 터미널과 디렉터리를 사용하세요. Docker는 현재 디렉터리를 `/work`에 마운트합니다. 설정과 키를 저장하는 `./.injectived`는 버전 관리에서 제외하세요.
 
 ### RPC endpoint 사용
 
@@ -97,7 +68,7 @@ injectived query --help.
 
 ### `injectived` 클라이언트 구성
 
-`injectived`의 더 많은 옵션을 구성하려면 `~/.injective/config/` 디렉토리의 `config.toml` 파일을 편집하세요. keyring-backend가 `file`로 설정된 경우 Keyring 파일은 `~/.injective/keyring-file` 디렉토리에 있습니다. keyring-backend를 `test` 또는 `os`로 설정할 수도 있습니다. test의 경우 `~/.injective/keyring-test`에 파일로 저장되지만 비밀번호로 보호되지 않습니다.
+`injectived`의 더 많은 옵션을 구성하려면 `./.injectived/config/` 디렉토리의 `config.toml` 파일을 편집하세요. keyring-backend가 `file`로 설정된 경우 Keyring 파일은 `./.injectived/keyring-file` 디렉토리에 있습니다. keyring-backend를 `test` 또는 `os`로 설정할 수도 있습니다. test의 경우 `./.injectived/keyring-test`에 파일로 저장되지만 비밀번호로 보호되지 않습니다.
 
 파일의 모든 옵션은 CLI를 사용하여 설정할 수 있습니다: `injectived config set client <option> <value>`.
 

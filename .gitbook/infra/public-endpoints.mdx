@@ -1,11 +1,15 @@
 ---
 title: Public Endpoints
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
-<Callout icon="info" color="#07C1FF" iconType="regular">
-We **do not recommend** using these in production for applications having high usage/traffic. There are thousands of developers using the public infrastructure and we cannot promise 100% uptime and reliability.
-</Callout>
+<Warning>
+  <div style={{display: "block", fontSize: "1.25rem", fontWeight: 800, lineHeight: 1.3, marginBottom: "0.5rem"}}>
+    Do not use public endpoints in production
+  </div>
+
+  Use these shared endpoints for development and testing only. For production, compare [RPC providers](/infra/premium-endpoints) or [run your own node](/infra/run-node).
+</Warning>
 
 For Testnet, see [Testnet Public Endpoints](/testnet/public-endpoints).
 
@@ -32,7 +36,7 @@ For Testnet, see [Testnet Public Endpoints](/testnet/public-endpoints).
 | Status           | https://uptime.com/statuspage/status.injective.network                                           |
 
 <Info>
-For more EVM network details including Chain ID, contracts, and additional providers, see [EVM Network Information](/developers-evm/network-information).
+See [EVM network information](/developers-evm/network-information) for chain IDs and token lookups.
 </Info>
 
 ## Public latency benchmarks

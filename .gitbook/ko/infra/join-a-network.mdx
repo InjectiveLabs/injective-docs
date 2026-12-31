@@ -1,106 +1,75 @@
 ---
 title: 네트워크 참여
-updatedAt: "2026-02-26"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
+import TestnetGenesis from '/snippets/testnet-genesis.mdx';
+import NodeStart from '/snippets/node-start.mdx';
 
 이 가이드는 로컬에서 독립형 네트워크를 설정하고 메인넷 또는 테스트넷에서 노드를 실행하는 과정을 안내합니다.
 
 각 네트워크의 하드웨어 요구 사항도 해당 탭에서 확인할 수 있습니다.
 
+Linux에서 Docker, curl, jq, sha256sum을 설치하고 같은 터미널을 사용하세요. 새 노드별로 별도 디렉터리를 사용하고 같은 검증자 키로 두 노드를 실행하지 마세요. [Chain Portal](https://chain.injective.network/)에서 대상 네트워크 버전을 확인하고 해당 [Docker 태그](https://hub.docker.com/r/injectivelabs/injective-core/tags)를 입력한 다음 `injectived version`을 확인하세요.
+
 <Tabs>
 <Tab title="로컬 네트워크">
 
-먼저 [injectived 설치](/ko/developers/injectived/install) 안내에 따라 공식 릴리스 바이너리를 설치하세요. Docker로 로컬 노드를 시작하려면 [inj-examples의 로컬 네트워크 예제](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/precompiles)를 참고하세요. 수동 설정은 아래 절차를 따르세요.
+로컬 테스트 디렉터리 `$INJ_HOME`을 컨테이너의 `/node`에 마운트합니다.
 
 #### 체인 초기화
 
-Injective 노드를 실행하기 전에 체인과 노드의 제네시스 파일을 초기화해야 합니다:
-
 ```bash
-# <moniker> 인수는 노드의 사용자 지정 사용자 이름입니다. 사람이 읽을 수 있어야 합니다.
-injectived init <moniker> --chain-id=injective-1
+export INJ_HOME="$HOME/.injectived-local"
+export INJ_VERSION=v1.21.0
 ```
 
-위의 명령은 노드를 실행하는 데 필요한 모든 구성 파일과 네트워크의 초기 상태를 정의하는 기본 제네시스 파일을 생성합니다. 이러한 모든 구성 파일은 기본적으로 `~/.injectived`에 있지만 `--home` 플래그를 전달하여 이 폴더의 위치를 덮어쓸 수 있습니다. `~/.injectived` 이외의 다른 디렉터리를 사용하기로 선택한 경우 `injectived` 명령을 실행할 때마다 `--home` 플래그로 위치를 지정해야 합니다. 이미 제네시스 파일이 있는 경우 `--overwrite` 또는 `-o` 플래그로 덮어쓸 수 있습니다.
-
-`~/.injectived` 폴더의 구조는 다음과 같습니다:
+<NodeDocker />
 
 ```bash
-.                                   # ~/.injectived
-  |- data                           # 노드에서 사용하는 데이터베이스를 포함합니다.
-  |- config/
-      |- app.toml                   # 애플리케이션 관련 구성 파일.
-      |- config.toml                # Tendermint 관련 구성 파일.
-      |- genesis.json               # 제네시스 파일.
-      |- node_key.json              # p2p 프로토콜에서 노드 인증에 사용할 개인 키.
-      |- priv_validator_key.json    # 합의 프로토콜에서 검증자로 사용할 개인 키.
+LOCAL_CHAIN_ID=injective-1000
+injectived init local-validator --chain-id "$LOCAL_CHAIN_ID"
 ```
 
 #### `genesis.json` 파일 수정
 
-이 시점에서 `genesis.json` 파일을 수정해야 합니다:
-
-* staking `bond_denom`, crisis `denom`, gov `denom`, mint `denom` 값을 `"inj"`로 변경합니다. 이것이 Injective의 네이티브 토큰이기 때문입니다.
-
-다음 명령을 실행하여 쉽게 수행할 수 있습니다:
-
 ```bash
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["staking"]["params"]["bond_denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["crisis"]["constant_fee"]["denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["gov"]["deposit_params"]["min_deposit"][0]["denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["mint"]["params"]["mint_denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-```
+GENESIS="$INJ_HOME/config/genesis.json"
 
-<Callout icon="info" color="#07C1FF" iconType="regular">
-위의 명령은 기본 `.injectived` 디렉터리를 사용하는 경우에만 작동합니다. 특정 디렉터리의 경우 위의 명령을 수정하거나 `genesis.json` 파일을 수동으로 편집하여 변경 사항을 반영하세요.
-</Callout>
+jq '
+  .app_state.staking.params.bond_denom = "inj"
+  | .app_state.crisis.constant_fee.denom = "inj"
+  | .app_state.gov.params.min_deposit[0].denom = "inj"
+  | .app_state.gov.params.expedited_min_deposit[0].denom = "inj"
+  | .app_state.mint.params.mint_denom = "inj"
+' "$GENESIS" > "$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
+```
 
 #### 검증자 계정용 키 생성
 
-체인을 시작하기 전에 최소 하나의 계정으로 상태를 채워야 합니다. 이를 위해 먼저 `test` keyring 백엔드 아래에 `my_validator`라는 새 계정을 keyring에 생성합니다(다른 이름과 다른 백엔드를 자유롭게 선택하세요):
-
 ```bash
-injectived keys add my_validator --keyring-backend=test
+injectived keys add local-validator --keyring-backend test
+VALIDATOR_ADDRESS=$(injectived keys show local-validator -a \
+  --keyring-backend test)
 
-# 생성된 주소를 나중에 사용하기 위해 변수에 저장합니다.
-MY_VALIDATOR_ADDRESS=$(injectived keys show my_validator -a --keyring-backend=test)
+injectived genesis add-genesis-account "$VALIDATOR_ADDRESS" 100000000000000000000000inj \
+  --chain-id "$LOCAL_CHAIN_ID"
 ```
-
-이제 로컬 계정을 생성했으므로 체인의 제네시스 파일에서 `inj` 토큰을 부여합니다. 이렇게 하면 체인이 제네시스부터 이 계정의 존재를 인식하게 됩니다:
-
-```bash
-injectived add-genesis-account $MY_VALIDATOR_ADDRESS 100000000000000000000000000inj --chain-id=injective-1
-```
-
-`$MY_VALIDATOR_ADDRESS`는 keyring의 `my_validator` 키 주소를 보유하는 변수입니다. Injective의 토큰은 `{amount}{denom}` 형식입니다: `amount`는 18자리 정밀도의 소수이고 `denom`은 명명 키(예: `inj`)가 있는 고유한 토큰 식별자입니다. 여기서는 `injectived`에서 스테이킹에 사용되는 토큰 식별자인 `inj` 토큰을 부여합니다.
 
 #### 체인에 검증자 추가
 
-이제 계정에 토큰이 있으므로 체인에 검증자를 추가해야 합니다. 검증자는 체인에 새 블록을 추가하기 위해 합의 과정에 참여하는 특수 풀 노드입니다. 모든 계정이 검증자 운영자가 되겠다는 의사를 선언할 수 있지만, 충분한 위임을 받은 계정만 활성 세트에 들어갈 수 있습니다. 이 가이드에서는 위의 `init` 명령을 통해 생성된 로컬 노드를 체인의 검증자로 추가합니다. 검증자는 `gentx`라는 제네시스 파일에 포함된 특수 트랜잭션을 통해 체인이 처음 시작되기 전에 선언할 수 있습니다:
-
 ```bash
-# gentx를 생성합니다.
-injectived genesis gentx my_validator 1000000000000000000000inj --chain-id=injective-1 --keyring-backend=test
+injectived genesis gentx local-validator 1000000000000000000000inj \
+  --chain-id "$LOCAL_CHAIN_ID" --keyring-backend test
 
-# 제네시스 파일에 gentx를 추가합니다.
 injectived genesis collect-gentxs
-```
-
-`gentx`는 세 가지 작업을 수행합니다:
-
-1. 생성한 `validator` 계정을 검증자 운영자 계정(즉, 검증자를 제어하는 계정)으로 등록합니다.
-2. 제공된 `amount`의 스테이킹 토큰을 셀프 위임합니다.
-3. 운영자 계정을 블록 서명에 사용될 Tendermint 노드 pubkey와 연결합니다. `--pubkey` 플래그가 제공되지 않으면 위의 `injectived init` 명령을 통해 생성된 로컬 노드 pubkey가 기본값으로 사용됩니다.
-
-`gentx`에 대한 자세한 정보는 다음 명령을 사용하세요:
-
-```bash
-injectived genesis gentx --help
+injectived genesis validate
 ```
 
 #### `app.toml` 및 `config.toml`을 사용하여 노드 구성
 
-`~/.injectived/config` 내에 두 개의 구성 파일이 자동으로 생성됩니다:
+`$INJ_HOME/config` 내에 두 개의 구성 파일이 자동으로 생성됩니다:
 
 * `config.toml`: Tendermint를 구성하는 데 사용됩니다([Tendermint 문서](https://docs.tendermint.com/v0.34/tendermint-core/configuration.html)에서 자세히 알아보기).
 * `app.toml`: Cosmos SDK(Injective가 구축된 기반)에서 생성되며 상태 정리 전략, 텔레메트리, gRPC 및 REST 서버 구성, 상태 동기화 등의 구성에 사용됩니다.
@@ -118,13 +87,13 @@ injectived genesis gentx --help
 
 #### 로컬넷 실행
 
-이제 모든 것이 설정되었으므로 마침내 노드를 시작할 수 있습니다:
-
 ```bash
-injectived start # 이 명령을 실행하면 블록이 들어오기 시작합니다
+docker run --rm --name injective-local-native \
+  --user "$(id -u):$(id -g)" --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  -p 127.0.0.1:26657:26657 "$INJ_IMAGE" \
+  injectived start --home /node --rpc.laddr tcp://0.0.0.0:26657
 ```
 
-이 명령을 사용하면 단일 노드를 실행할 수 있으며, 이것만으로도 노드를 통해 체인과 상호작용하기에 충분하지만 여러 노드를 동시에 실행하여 노드 간의 합의가 어떻게 이루어지는지 확인할 수도 있습니다.
 </Tab>
 
 <Tab title="테스트넷 네트워크">
@@ -140,86 +109,35 @@ injectived start # 이 명령을 실행하면 블록이 들어오기 시작합�
 |    스토리지 2TB NVMe   |    스토리지 2TB NVMe   |
 |     네트워크 1Gbps+    |     네트워크 1Gbps+    |
 
-#### `injectived` 및 `peggo` 설치
+#### Docker
 
-[Chain Portal](https://chain.injective.network/testnet)에서 테스트넷의 실행 버전을 확인하세요. [릴리스 페이지](https://github.com/InjectiveFoundation/injective-core/releases)에서 일치하는 아카이브를 다운로드하고 [설치 가이드](/ko/developers/injectived/install)에 따라 검증하고 설치하세요. 검증자는 같은 아카이브의 `peggo`도 설치하세요.
+[Chain Portal](https://chain.injective.network/testnet)
+
+```bash
+export NODE_NAME=injective-testnet
+export INJ_HOME="$HOME/.injectived-testnet"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
+```
+
+<NodeDocker />
 
 #### 새 Injective 체인 노드 초기화
 
-Injective 노드를 실행하기 전에 체인과 노드의 제네시스 파일을 초기화해야 합니다:
-
 ```bash
-# <moniker> 인수는 노드의 사용자 지정 사용자 이름입니다. 사람이 읽을 수 있어야 합니다.
-export MONIKER=<moniker>
-# Injective 테스트넷의 chain-id는 "injective-888"입니다
-injectived init $MONIKER --chain-id injective-888
+injectived init my-testnet-node --chain-id injective-888
 ```
-
-`init` 명령을 실행하면 `~/.injectived`에 `injectived` 기본 구성 파일이 생성됩니다.
 
 #### 테스트넷 참여를 위한 구성 준비
 
-이제 기본 구성을 테스트넷의 제네시스 파일과 애플리케이션 구성 파일로 업데이트하고, 시드 노드로 영구 피어를 구성해야 합니다.
+<TestnetGenesis />
 
-```bash
-git clone https://github.com/InjectiveLabs/testnet.git
+검증에 실패하면 중단하세요. [Chain Registry](https://github.com/cosmos/chain-registry/blob/master/testnets/injectivetestnet/chain.json)의 `injective-888` 정보를 사용해 `$INJ_HOME/config/config.toml`의 `[p2p]`에서 `seeds` 또는 `persistent_peers`를 `id@host:port` 형식으로 설정하세요. [스냅샷](https://polkachu.com/testnets/injective/snapshots)은 시작 전에 `$INJ_HOME`에 복원하세요.
 
-# 제네시스 파일을 config 디렉터리에 복사
-aws s3 cp --no-sign-request s3://injective-snapshots/testnet/genesis.json .
-mv genesis.json ~/.injectived/config/
+<NodeStart />
 
-# config 파일을 config 디렉터리에 복사
-cp testnet/corfu/70001/app.toml  ~/.injectived/config/app.toml
-cp testnet/corfu/70001/config.toml ~/.injectived/config/config.toml
-```
+`docker logs -f "$NODE_NAME"`으로 로그를 확인하고 체인 ID, 블록 높이, 동기화 상태를 확인하세요.
 
-제네시스 체크섬도 확인할 수 있습니다 - a4abe4e1f5511d4c2f821c1c05ecb44b493eec185c0eec13b1dcd03d36e1a779
-
-```bash
-sha256sum ~/.injectived/config/genesis.json
-```
-
-#### `injectived`용 `systemd` 서비스 구성
-
-`/etc/systemd/system/injectived.service`에서 구성을 편집합니다:
-
-```bash
-[Unit]
-  Description=injectived
-
-[Service]
-  WorkingDirectory=/usr/bin
-  ExecStart=/bin/bash -c '/usr/bin/injectived --log-level=error start'
-  Type=simple
-  Restart=always
-  RestartSec=5
-  User=root
-
-[Install]
-  WantedBy=multi-user.target
-```
-
-systemd 서비스 시작 및 재시작
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart injectived
-sudo systemctl status injectived
-
-# 시스템 부팅 시 시작 활성화
-sudo systemctl enable injectived
-
-# 로그 확인
-journalctl -u injectived -f
-```
-
-#### 네트워크와 동기화
-
-스냅샷을 다운로드하고 네트워크와 동기화하려면 [Polkachu Injective 테스트넷 노드 스냅샷](https://polkachu.com/testnets/injective/snapshots)을 참조하세요.
-
-**지원**
-
-추가 질문이 있으시면 [Discord](https://discord.gg/injective), [Telegram](https://t.me/joininjective) 또는 [이메일](mailto:contact@injectivelabs.org)을 통해 Injective 팀에 문의하세요.
 </Tab>
 
 <Tab title="메인넷 네트워크">
@@ -235,91 +153,33 @@ journalctl -u injectived -f
 |    스토리지 2TB NVMe   |    스토리지 2TB NVMe   |
 |     네트워크 1Gbps+    |     네트워크 1Gbps+    |
 
-#### `injectived` 및 `peggo` 설치
+#### Docker
 
-[Chain Portal](https://chain.injective.network)에서 메인넷의 실행 버전을 확인하세요. [릴리스 페이지](https://github.com/InjectiveFoundation/injective-core/releases)에서 일치하는 아카이브를 다운로드하고 [설치 가이드](/ko/developers/injectived/install)에 따라 검증하고 설치하세요. 검증자는 같은 아카이브의 `peggo`도 설치하세요.
+[Chain Portal](https://chain.injective.network/)
+
+```bash
+export NODE_NAME=injective-mainnet
+export INJ_HOME="$HOME/.injectived"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
+```
+
+<NodeDocker />
 
 #### 새 Injective 노드 초기화
 
-Injective 노드를 실행하기 전에 체인과 노드의 제네시스 파일을 초기화해야 합니다:
-
 ```bash
-# <moniker> 인수는 노드의 사용자 지정 사용자 이름입니다. 사람이 읽을 수 있어야 합니다.
-export MONIKER=<moniker>
-# Injective 메인넷의 chain-id는 "injective-1"입니다
-injectived init $MONIKER --chain-id injective-1
+injectived init my-mainnet-node --chain-id injective-1
 ```
-
-`init` 명령을 실행하면 `~/.injectived`에 `injectived` 기본 구성 파일이 생성됩니다.
 
 #### 메인넷 참여를 위한 구성 준비
 
-[메인넷 노드 가이드](/infra/run-node#install-the-mainnet-genesis)에 따라 메인넷 제네시스를 다운로드하고 검증하세요. 생성된 `app.toml`을 설정하고 [피어 검색](/infra/run-node#peer-discovery)을 참고해 시드 노드를 추가하세요.
+시작 전에 [메인넷 안내](/infra/run-node#install-the-mainnet-genesis)에 따라 제네시스를 검증하고 피어와 동기화 방식을 설정하세요.
 
-#### `injectived`용 `systemd` 서비스 구성
+<NodeStart />
 
-`/etc/systemd/system/injectived.service`에서 구성을 편집합니다:
+`docker logs -f "$NODE_NAME"`으로 로그를 확인하고 체인 ID, 블록 높이, 동기화 상태를 확인하세요.
 
-```bash
-[Unit]
-  Description=injectived
-
-[Service]
-  WorkingDirectory=/usr/bin
-  ExecStart=/bin/bash -c '/usr/bin/injectived --log-level=error start'
-  Type=simple
-  Restart=always
-  RestartSec=5
-  User=root
-
-[Install]
-  WantedBy=multi-user.target
-```
-
-systemd 서비스 시작 및 재시작:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart injectived
-sudo systemctl status injectived
-
-# 시스템 부팅 시 시작 활성화
-sudo systemctl enable injectived
-
-# 로그 확인
-journalctl -u injectived -f
-```
-
-스냅샷 데이터가 올바른 디렉터리에 로드되기 전에 서비스를 중지하고 이후에 시작해야 합니다.
-
-```bash
-# 노드 중지
-sudo systemctl stop injectived
-
-# 노드 시작
-sudo systemctl start injectived
-```
-
-#### 네트워크와 동기화
-
-**옵션 1. State-Sync**
-
-_곧 추가 예정_
-
-**옵션 2. 스냅샷**
-
-**정리됨**
-
-1. [Polkachu](https://polkachu.com/tendermint_snapshots/injective).
-2. [HighStakes](https://tools.highstakes.ch/files/injective.tar.gz).
-3. [Imperator](https://www.imperator.co/services/chain-services/mainnets/injective).
-4. [Bware Labs](https://bwarelabs.com/snapshots).
-5. [AutoStake](https://autostake.com/networks/injective/#validator).
-
-먼저 [Chain Portal](https://chain.injective.network/rpcs)에서 Injective 메인넷 시드 노드를 확인하세요.
-
-**지원**
-
-추가 질문이 있으시면 [Discord](https://discord.gg/injective), [Telegram](https://t.me/joininjective) 또는 [이메일](mailto:contact@injectivelabs.org)을 통해 Injective 팀에 문의하세요.
 </Tab>
+
 </Tabs>

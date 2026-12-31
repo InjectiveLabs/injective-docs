@@ -1,7 +1,9 @@
 ---
 title: injectived 설치
-updatedAt: "2026-03-03"
+updatedAt: "2026-12-31"
 ---
+
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
 
 ## 플랫폼 호환성 가이드
 
@@ -18,7 +20,7 @@ updatedAt: "2026-03-03"
 
 ## 사전 빌드 바이너리로 시작하기
 
-Linux x86_64에서는 [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases)에서 바이너리를 다운로드하세요. 테스트넷은 `-beta` 릴리스를 사용하며 최신 버전은 `v1.21.0-beta.2`입니다. 다음 메인넷 릴리스는 `v1.21.0`입니다. 지금 동기화하려면 네트워크에서 실행 중인 버전을 선택하고 `linux-amd64.zip`의 체크섬을 확인한 후 압축을 푸세요.
+Linux x86_64에서는 [메인넷](https://chain.injective.network) 또는 [테스트넷](https://chain.injective.network/testnet)의 실행 버전을 확인하세요. [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases)에서 해당 `linux-amd64.zip`을 내려받아 압축을 풀기 전에 체크섬을 확인하세요.
 
 ```bash
 unzip linux-amd64.zip
@@ -32,8 +34,6 @@ injectived version
 
 ## Docker로 시작하기
 
-로컬 개발에는 공개 Docker 이미지도 사용할 수 있습니다. 예제에서 사용하는 버전 태그를 선택하세요.
+이 예시는 inj-examples 로컬 네트워크 이미지를 사용합니다. 예시에 맞는 버전을 선택하세요. 별도 작업 디렉터리에서 Bash 또는 Zsh로 실행하세요. 이후에도 같은 터미널과 디렉터리를 사용하세요. Docker는 현재 디렉터리를 `/work`에 마운트합니다. 설정과 키를 저장하는 `./.injectived`는 버전 관리에서 제외하세요.
 
-```bash
-docker run --rm injectivelabs/injective-core:v1.21.0 injectived version
-```
+<InjectivedDocker />

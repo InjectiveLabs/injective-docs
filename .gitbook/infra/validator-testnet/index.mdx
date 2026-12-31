@@ -18,6 +18,16 @@ Node operators should deploy bare metal servers to achieve optimal performance. 
 |          Storage 2TB NVMe        |          Storage 2TB NVMe      |
 |          Network 1Gbps+          |          Network 1Gbps+        |
 
+For a [Docker testnet node](/infra/join-a-network), wait for sync to finish. In a separate Bash or Zsh terminal, run CLI commands inside the running container so they use the same keys, configuration and local RPC. Adjust the name if you changed it during setup.
+
+```bash
+export NODE_NAME=injective-testnet
+injectived() {
+  docker exec -i "$NODE_NAME" injectived --home /node "$@"
+}
+injectived version
+```
+
 ### Step 1: Create a Validator Account
 
 First, run the keygen command with your desired validator key name.
@@ -105,7 +115,7 @@ injectived tx staking create-validator \
 --keyring-backend=file \
 --yes \
 --node=tcp://localhost:26657 \
---chain-id=injective-888
+--chain-id=injective-888 \
 --commission-max-change-rate=$COMMISSION_MAX_CHANGE_RATE \
 --commission-max-rate=$COMMISSION_MAX_RATE \
 --commission-rate=$COMMISSION_RATE \

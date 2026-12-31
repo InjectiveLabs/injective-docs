@@ -1,7 +1,7 @@
 ---
 title: EVM Gateway
 description: Run Injective's standalone EVM JSON-RPC gateway for Ethereum-compatible RPC access to Injective EVM data.
-updatedAt: "2026-11-21"
+updatedAt: "2026-12-31"
 ---
 
 ## About
@@ -22,7 +22,7 @@ The gateway runs alongside an Injective full node. See [Network Architecture](/i
 ### Operator resources
 
 - Plan deployment, storage, and backfill with the [EVM Gateway Operation Guide](https://evm-gateway-explorer.netlify.app/evm-gateway-operation-guide).
-- Check the version for the target Mainnet release in the [Software Compatibility Matrix](/infra/software-compatibility) and find release notes and downloads in [EVM Gateway releases](https://github.com/InjectiveLabs/evm-gateway/releases).
+- Check the version for the target Mainnet release in the [Software Compatibility Matrix](/infra/software-compatibility).
 - Find the public Mainnet and Testnet EVM Gateway JSON-RPC URLs in [EVM Network Information](/developers-evm/network-information).
 
 <Card title="EVM Gateway Explorer" href="https://evm-gateway-explorer.netlify.app/" icon="magnifying-glass">
@@ -244,13 +244,9 @@ Filter methods under the same namespace:
 
 ### `debug`
 
-Tracing and block inspection:
+Starting with Gateway `v1.5.2`, the `debug` namespace serves only chain data. Runtime and profiling methods were removed. This version requires Injective Core `v1.21.0-tracefix.2` or later.
 
 `debug_traceTransaction`, `debug_traceBlockByNumber`, `debug_traceBlockByHash`, `debug_traceCall`, `debug_getHeaderRlp`, `debug_getBlockRlp`, `debug_printBlock`, `debug_intermediateRoots`
-
-Runtime and profiling:
-
-`debug_blockProfile`, `debug_cPUProfile`, `debug_gcStats`, `debug_goTrace`, `debug_memStats`, `debug_setBlockProfileRate`, `debug_stacks`, `debug_startCPUProfile`, `debug_stopCPUProfile`, `debug_writeBlockProfile`, `debug_writeMemProfile`, `debug_mutexProfile`, `debug_setMutexProfileFraction`, `debug_writeMutexProfile`, `debug_freeOSMemory`, `debug_setGCPercent`, `debug_startGoTrace`, `debug_stopGoTrace`
 
 ### `inj`
 

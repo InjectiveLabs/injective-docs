@@ -1,6 +1,6 @@
 ---
 title: Usage
-updatedAt: "2025-11-27"
+updatedAt: "2026-12-31"
 ---
 
 The following page explains what one can do via `injectived`, the command-line interface that connects to Injective. You can use `injectived` to interact with the Injective blockchain by uploading smart contracts, querying data, managing staking activities, working with governance proposals, and more.
@@ -15,42 +15,13 @@ See [Install injectived](/developers/injectived/install/) for more information. 
 injectived version
 ```
 
-Please adjust your command to use the home dir properly.
-
 ```bash
-injectived keys list --home ~/.injective
+injectived keys list
 ```
 
 ### Using Dockerized CLI
 
-In case when running from Docker, you have to mount the home dir to the container.
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
-
-Adding a key using Dockerized CLI is straightforward.
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys add my_key --home /root/.injective
-```
-
-There's a breakdown of that command:
-
-* docker runs the image `injectivelabs/injective-core:v1.14.1`
-* `injectived` is the command to run the CLI from within the container
-* `keys add` is the command to add a key
-* `my_key` is the name of the key
-* `--home /root/.injective` is the home directory for CLI inside the container
-* `-v ~/.injective:/root/.injective` simply mounts the host `~/.injective` dir to the container's `/root/.injective` dir.
-
-It will create a key pair and save it to the container's `/root/.injective/keyring-file` dir, which is the same as your host `~/.injective/keyring-file` dir.
-
-You can list all the keys by running:
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
+Use the [Docker helper or Linux binary](/developers/injectived/install) for your network. Run this in Bash or Zsh from a dedicated working directory. Keep the same terminal and directory for subsequent commands. Docker mounts the current directory at `/work` and stores configuration and keys in `./.injectived`. Keep this directory outside source control.
 
 ### Using the RPC endpoint
 
@@ -97,7 +68,7 @@ injectived query --help.
 
 ### Configuring `injectived` client
 
-To configure more options of `injectived`, edit the `config.toml` file in the `~/.injective/config/` directory. Keyring file is located in `~/.injective/keyring-file` directory when keyring-backend is set to `file`. It's possible to set keyring-backend to `test` or `os` as well. In case for the test, it will be also stored as file `~/.injective/keyring-test` but not password-protected.
+The Docker helper stores client settings in `./.injectived/config/client.toml`. With a native installation, look for `config/client.toml` under your CLI home directory. Keep the same home and keyring backend when working with an existing account. The `test` backend stores keys unencrypted and is only suitable for disposable accounts.
 
 All options in the file can be set using the CLI: `injectived config set client <option> <value>`.
 

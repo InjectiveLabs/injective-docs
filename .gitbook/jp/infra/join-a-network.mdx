@@ -2,104 +2,73 @@
 title: ネットワークへの参加
 ---
 
+import NodeDocker from '/snippets/node-docker.mdx';
+import TestnetGenesis from '/snippets/testnet-genesis.mdx';
+import NodeStart from '/snippets/node-start.mdx';
+
 このガイドでは、ローカルにスタンドアロンネットワークをセットアップするプロセスと、メインネットまたはテストネットでノードを実行する方法について説明します。
 
 各ネットワークのハードウェア要件は、それぞれのタブで確認できます。
 
+Linux で Docker、curl、jq、sha256sum を用意し、同じ端末で実行します。新しいノードには専用のディレクトリを使い、同じバリデータ鍵で複数のノードを起動しないでください。[Chain Portal](https://chain.injective.network/) で対象ネットワークの稼働バージョンを確認し、対応する [Docker タグ](https://hub.docker.com/r/injectivelabs/injective-core/tags) を入力して `injectived version` を確認します。
+
 <Tabs>
 <Tab title="ローカルネットワーク">
 
-まず [injectived のインストール](/jp/developers/injectived/install) の手順に従い、公式リリースのバイナリをインストールしてください。Docker でローカルノードを起動する場合は、[inj-examples のローカルネットワーク例](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/precompiles)を参照してください。手動で設定する場合は、以下の手順に進んでください。
+ローカル用のディレクトリ `$INJ_HOME` をコンテナの `/node` にマウントします。
 
 #### チェーンの初期化
 
-Injectiveノードを実行する前に、チェーンとノードのgenesisファイルを初期化する必要があります：
-
 ```bash
-# <moniker>引数はノードのカスタムユーザー名です。人間が読める形式にしてください。
-injectived init <moniker> --chain-id=injective-1
+export INJ_HOME="$HOME/.injectived-local"
+export INJ_VERSION=v1.21.0
 ```
 
-上記のコマンドにより、ノードの実行に必要なすべての設定ファイルとデフォルトのgenesisファイルが作成されます。genesisファイルはネットワークの初期状態を定義します。すべての設定ファイルはデフォルトで`~/.injectived`にありますが、`--home`フラグを渡すことでこのフォルダの場所を上書きできます。`~/.injectived`以外のディレクトリを使用する場合は、`injectived`コマンドを実行するたびに`--home`フラグで場所を指定する必要があります。既存のgenesisファイルがある場合は、`--overwrite`または`-o`フラグで上書きできます。
-
-`~/.injectived`フォルダは以下の構造を持ちます：
+<NodeDocker />
 
 ```bash
-.                                   # ~/.injectived
-  |- data                           # ノードが使用するデータベースを含みます。
-  |- config/
-      |- app.toml                   # アプリケーション関連の設定ファイル。
-      |- config.toml                # Tendermint関連の設定ファイル。
-      |- genesis.json               # genesisファイル。
-      |- node_key.json              # p2pプロトコルでのノード認証に使用する秘密鍵。
-      |- priv_validator_key.json    # コンセンサスプロトコルでバリデーターとして使用する秘密鍵。
+LOCAL_CHAIN_ID=injective-1000
+injectived init local-validator --chain-id "$LOCAL_CHAIN_ID"
 ```
 
 #### `genesis.json`ファイルの修正
 
-この時点で、`genesis.json`ファイルの修正が必要です：
-
-* stakingの`bond_denom`、crisisの`denom`、govの`denom`、mintの`denom`の値を`"inj"`に変更します。これはInjectiveのネイティブトークンです。
-
-以下のコマンドを実行することで簡単に変更できます：
-
 ```bash
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["staking"]["params"]["bond_denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["crisis"]["constant_fee"]["denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["gov"]["deposit_params"]["min_deposit"][0]["denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-cat $HOME/.injectived/config/genesis.json | jq '.app_state["mint"]["params"]["mint_denom"]="inj"' > $HOME/.injectived/config/tmp_genesis.json && mv $HOME/.injectived/config/tmp_genesis.json $HOME/.injectived/config/genesis.json
-```
+GENESIS="$INJ_HOME/config/genesis.json"
 
-<Callout icon="info" color="#07C1FF" iconType="regular">
-上記のコマンドは、デフォルトの`.injectived`ディレクトリを使用している場合にのみ動作します。特定のディレクトリの場合は、上記のコマンドを修正するか、`genesis.json`ファイルを手動で編集して変更を反映してください。
-</Callout>
+jq '
+  .app_state.staking.params.bond_denom = "inj"
+  | .app_state.crisis.constant_fee.denom = "inj"
+  | .app_state.gov.params.min_deposit[0].denom = "inj"
+  | .app_state.gov.params.expedited_min_deposit[0].denom = "inj"
+  | .app_state.mint.params.mint_denom = "inj"
+' "$GENESIS" > "$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
+```
 
 #### バリデーターアカウントのキーの作成
 
-チェーンを開始する前に、少なくとも1つのアカウントでstateを初期化する必要があります。そのためには、まず`test` keyringバックエンドで`my_validator`という名前の新しいアカウントをkeyringに作成します（別の名前や別のバックエンドを選択しても構いません）：
-
 ```bash
-injectived keys add my_validator --keyring-backend=test
+injectived keys add local-validator --keyring-backend test
+VALIDATOR_ADDRESS=$(injectived keys show local-validator -a \
+  --keyring-backend test)
 
-# 生成されたアドレスを後で使用するために変数に格納します。
-MY_VALIDATOR_ADDRESS=$(injectived keys show my_validator -a --keyring-backend=test)
+injectived genesis add-genesis-account "$VALIDATOR_ADDRESS" 100000000000000000000000inj \
+  --chain-id "$LOCAL_CHAIN_ID"
 ```
-
-ローカルアカウントを作成したら、チェーンのgenesisファイルでそのアカウントに`inj`トークンを付与します。これにより、チェーンのgenesis時点からこのアカウントの存在がチェーンに認識されます：
-
-```bash
-injectived add-genesis-account $MY_VALIDATOR_ADDRESS 100000000000000000000000000inj --chain-id=injective-1
-```
-
-`$MY_VALIDATOR_ADDRESS`は、keyring内の`my_validator`キーのアドレスを保持する変数です。Injectiveのトークンは`{amount}{denom}`形式です：`amount`は18桁精度の10進数で、`denom`はdenomination key付きの一意のトークン識別子（例：`inj`）です。ここでは`inj`トークンを付与しています。`inj`は`injectived`でstakingに使用されるトークン識別子です。
 
 #### チェーンへのバリデーターの追加
 
-アカウントにトークンが付与されたら、チェーンにバリデーターを追加する必要があります。バリデーターは、チェーンに新しいブロックを追加するためにコンセンサスプロセスに参加する特別なフルノードです。任意のアカウントがバリデーターオペレーターになる意向を宣言できますが、十分なdelegationを持つアカウントのみがアクティブセットに入ることができます。このガイドでは、上記の`init`コマンドで作成したローカルノードをチェーンのバリデーターとして追加します。バリデーターは、`gentx`と呼ばれるgenesisファイルに含まれる特別なトランザクションを通じて、チェーンの最初の起動前に宣言できます：
-
 ```bash
-# gentxを作成します。
-injectived genesis gentx my_validator 1000000000000000000000inj --chain-id=injective-1 --keyring-backend=test
+injectived genesis gentx local-validator 1000000000000000000000inj \
+  --chain-id "$LOCAL_CHAIN_ID" --keyring-backend test
 
-# gentxをgenesisファイルに追加します。
 injectived genesis collect-gentxs
-```
-
-`gentx`は以下の3つのことを行います：
-
-1. 作成した`validator`アカウントをバリデーターオペレーターアカウント（バリデーターを制御するアカウント）として登録します。
-2. 指定された`amount`のstakingトークンをセルフデリゲートします。
-3. オペレーターアカウントを、ブロックの署名に使用されるTendermintノードのpubkeyにリンクします。`--pubkey`フラグが指定されていない場合、上記の`injectived init`コマンドで作成されたローカルノードのpubkeyがデフォルトで使用されます。
-
-`gentx`の詳細については、以下のコマンドを使用してください：
-
-```bash
-injectived genesis gentx --help
+injectived genesis validate
 ```
 
 #### `app.toml`と`config.toml`を使用したノードの設定
 
-2つの設定ファイルが`~/.injectived/config`内に自動生成されます：
+2つの設定ファイルが`$INJ_HOME/config`内に自動生成されます：
 
 * `config.toml`: Tendermintの設定に使用されます（詳細は[Tendermintのドキュメント](https://docs.tendermint.com/v0.34/tendermint-core/configuration.html)を参照）。
 * `app.toml`: Cosmos SDK（Injectiveの基盤）によって生成され、stateプルーニング戦略、テレメトリ、gRPCおよびRESTサーバーの設定、state sync等の設定に使用されます。
@@ -117,13 +86,13 @@ injectived genesis gentx --help
 
 #### Localnetの実行
 
-すべてのセットアップが完了したら、ノードを起動できます：
-
 ```bash
-injectived start # このコマンドの実行後、ブロックの生成が開始されます
+docker run --rm --name injective-local-native \
+  --user "$(id -u):$(id -g)" --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  -p 127.0.0.1:26657:26657 "$INJ_IMAGE" \
+  injectived start --home /node --rpc.laddr tcp://0.0.0.0:26657
 ```
 
-このコマンドでは単一のノードを実行できます。チェーンとの対話には十分ですが、複数のノードを同時に実行してコンセンサスの動作を確認することもできます。
 </Tab>
 
 <Tab title="テストネット">
@@ -139,86 +108,35 @@ injectived start # このコマンドの実行後、ブロックの生成が開�
 |    ストレージ 2TB NVMe   |    ストレージ 2TB NVMe   |
 |     ネットワーク 1Gbps+    |     ネットワーク 1Gbps+    |
 
-#### `injectived`と`peggo`のインストール
+#### Docker
 
-[Chain Portal](https://chain.injective.network/testnet) でテストネットの稼働バージョンを確認し、[リリースページ](https://github.com/InjectiveFoundation/injective-core/releases)で対応するアーカイブをダウンロードしてください。[インストールガイド](/jp/developers/injectived/install)に従って検証とインストールを行います。バリデーターはアーカイブ内の `peggo` もインストールしてください。
+[Chain Portal](https://chain.injective.network/testnet)
+
+```bash
+export NODE_NAME=injective-testnet
+export INJ_HOME="$HOME/.injectived-testnet"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
+```
+
+<NodeDocker />
 
 #### 新しいInjectiveチェーンノードの初期化
 
-Injectiveノードを実行する前に、チェーンとノードのgenesisファイルを初期化する必要があります：
-
 ```bash
-# <moniker>引数はノードのカスタムユーザー名です。人間が読める形式にしてください。
-export MONIKER=<moniker>
-# Injectiveテストネットのchain-idは"injective-888"です
-injectived init $MONIKER --chain-id injective-888
+injectived init my-testnet-node --chain-id injective-888
 ```
-
-`init`コマンドを実行すると、`~/.injectived`に`injectived`のデフォルト設定ファイルが作成されます。
 
 #### テストネットに参加するための設定の準備
 
-テストネットのgenesisファイルとアプリケーション設定ファイルでデフォルト設定を更新し、シードノードでpersistent peersを設定する必要があります。
+<TestnetGenesis />
 
-```bash
-git clone https://github.com/InjectiveLabs/testnet.git
+検証に失敗した場合は中止してください。[Chain Registry](https://github.com/cosmos/chain-registry/blob/master/testnets/injectivetestnet/chain.json) の `injective-888` の情報を使い、`$INJ_HOME/config/config.toml` の `[p2p]` で `seeds` または `persistent_peers` を `id@host:port` 形式で設定します。[スナップショット](https://polkachu.com/testnets/injective/snapshots)は起動前に `$INJ_HOME` に復元します。
 
-# genesisファイルを設定ディレクトリにコピー
-aws s3 cp --no-sign-request s3://injective-snapshots/testnet/genesis.json .
-mv genesis.json ~/.injectived/config/
+<NodeStart />
 
-# 設定ファイルを設定ディレクトリにコピー
-cp testnet/corfu/70001/app.toml  ~/.injectived/config/app.toml
-cp testnet/corfu/70001/config.toml ~/.injectived/config/config.toml
-```
+`docker logs -f "$NODE_NAME"` でログを確認します。チェーン ID、ブロック高、同期状態を確認してください。
 
-genesisのチェックサムを検証することもできます - a4abe4e1f5511d4c2f821c1c05ecb44b493eec185c0eec13b1dcd03d36e1a779
-
-```bash
-sha256sum ~/.injectived/config/genesis.json
-```
-
-#### `injectived`用の`systemd`サービスの設定
-
-`/etc/systemd/system/injectived.service`の設定を編集します：
-
-```bash
-[Unit]
-  Description=injectived
-
-[Service]
-  WorkingDirectory=/usr/bin
-  ExecStart=/bin/bash -c '/usr/bin/injectived --log-level=error start'
-  Type=simple
-  Restart=always
-  RestartSec=5
-  User=root
-
-[Install]
-  WantedBy=multi-user.target
-```
-
-systemdサービスの起動と再起動
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart injectived
-sudo systemctl status injectived
-
-# システム起動時の自動起動を有効にする
-sudo systemctl enable injectived
-
-# ログを確認する場合
-journalctl -u injectived -f
-```
-
-#### ネットワークとの同期
-
-スナップショットをダウンロードしてネットワークと同期するには、[Polkachu Injective Testnet Node Snapshot](https://polkachu.com/testnets/injective/snapshots)を参照してください。
-
-**サポート**
-
-ご質問がある場合は、[Discord](https://discord.gg/injective)、[Telegram](https://t.me/joininjective)、または[メール](mailto:contact@injectivelabs.org)でInjectiveチームに連絡できます。
 </Tab>
 
 <Tab title="メインネット">
@@ -234,91 +152,33 @@ journalctl -u injectived -f
 |    ストレージ 2TB NVMe   |    ストレージ 2TB NVMe   |
 |     ネットワーク 1Gbps+    |     ネットワーク 1Gbps+    |
 
-#### `injectived`と`peggo`のインストール
+#### Docker
 
-[Chain Portal](https://chain.injective.network) でメインネットの稼働バージョンを確認し、[リリースページ](https://github.com/InjectiveFoundation/injective-core/releases)で対応するアーカイブをダウンロードしてください。[インストールガイド](/jp/developers/injectived/install)に従って検証とインストールを行います。バリデーターはアーカイブ内の `peggo` もインストールしてください。
+[Chain Portal](https://chain.injective.network/)
+
+```bash
+export NODE_NAME=injective-mainnet
+export INJ_HOME="$HOME/.injectived"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
+```
+
+<NodeDocker />
 
 #### 新しいInjectiveノードの初期化
 
-Injectiveノードを実行する前に、チェーンとノードのgenesisファイルを初期化する必要があります：
-
 ```bash
-# <moniker>引数はノードのカスタムユーザー名です。人間が読める形式にしてください。
-export MONIKER=<moniker>
-# Injectiveメインネットのchain-idは"injective-1"です
-injectived init $MONIKER --chain-id injective-1
+injectived init my-mainnet-node --chain-id injective-1
 ```
-
-`init`コマンドを実行すると、`~/.injectived`に`injectived`のデフォルト設定ファイルが作成されます。
 
 #### メインネットに参加するための設定の準備
 
-[メインネットノードガイド](/infra/run-node#install-the-mainnet-genesis)に従って genesis ファイルをダウンロードし、チェックサムを確認してください。生成された `app.toml` を設定し、[ピアの検出](/infra/run-node#peer-discovery)を参照してシードノードを設定してください。
+起動前に[メインネットの手順](/infra/run-node#install-the-mainnet-genesis)でジェネシスを検証し、ピアと同期方法を設定します。
 
-#### `injectived`用の`systemd`サービスの設定
+<NodeStart />
 
-`/etc/systemd/system/injectived.service`の設定を編集します：
+`docker logs -f "$NODE_NAME"` でログを確認します。チェーン ID、ブロック高、同期状態を確認してください。
 
-```bash
-[Unit]
-  Description=injectived
-
-[Service]
-  WorkingDirectory=/usr/bin
-  ExecStart=/bin/bash -c '/usr/bin/injectived --log-level=error start'
-  Type=simple
-  Restart=always
-  RestartSec=5
-  User=root
-
-[Install]
-  WantedBy=multi-user.target
-```
-
-systemdサービスの起動と再起動：
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart injectived
-sudo systemctl status injectived
-
-# システム起動時の自動起動を有効にする
-sudo systemctl enable injectived
-
-# ログを確認する場合
-journalctl -u injectived -f
-```
-
-スナップショットデータを正しいディレクトリにロードする前にサービスを停止し、ロード後に開始する必要があります。
-
-```bash
-# ノードを停止する
-sudo systemctl stop injectived
-
-# ノードを起動する
-sudo systemctl start injectived
-```
-
-#### ネットワークとの同期
-
-**オプション1. State-Sync**
-
-_近日追加予定_
-
-**オプション2. スナップショット**
-
-**プルーニング済み**
-
-1. [Polkachu](https://polkachu.com/tendermint_snapshots/injective)
-2. [HighStakes](https://tools.highstakes.ch/files/injective.tar.gz)
-3. [Imperator](https://www.imperator.co/services/chain-services/mainnets/injective)
-4. [Bware Labs](https://bwarelabs.com/snapshots)
-5. [AutoStake](https://autostake.com/networks/injective/#validator)
-
-まず [Chain Portal](https://chain.injective.network/rpcs) に掲載されている Injective メインネットのシードノードを確認してください。
-
-**サポート**
-
-ご質問がある場合は、[Discord](https://discord.gg/injective)、[Telegram](https://t.me/joininjective)、または[メール](mailto:contact@injectivelabs.org)でInjectiveチームに連絡できます。
 </Tab>
+
 </Tabs>

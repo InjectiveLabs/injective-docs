@@ -1,22 +1,23 @@
 ---
 title: Install
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
-Install `injectived` from an official release binary on Linux x86_64. For local development on another platform, use the published Docker image.
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
+
+Use the [Docker helper](#getting-started-with-docker) for CLI commands. To run a persistent node, follow the Docker instructions for [mainnet](/infra/run-node), [testnet](/infra/join-a-network) or a [local chain](/developers-native/developer-setup/local-network). The Linux binary is available for host installations such as Cosmovisor.
+
+## Getting started with Docker
+
+Choose the image required by your example. This helper uses the [inj-examples localnet](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/precompiles) version. Run this in Bash or Zsh from a dedicated working directory. Keep the same terminal and directory for subsequent commands. Docker mounts the current directory at `/work` and stores configuration and keys in `./.injectived`. Keep this directory outside source control.
+
+<InjectivedDocker />
+
+See [Using injectived](/developers/injectived/use) for CLI commands or [Local EVM development](/developers-evm/local-development) to run a local chain with Docker.
 
 ## Getting started with pre-built binaries
 
-Download binaries for both networks from [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases). Testnet releases carry a `-beta` suffix, optionally followed by a beta number.
-
-| Network | Release |
-| --- | --- |
-| Testnet | `v1.21.0-beta.2` is the latest Testnet release. |
-| Mainnet | `v1.21.0` is the upcoming Mainnet release. Follow the [upgrade guide](/infra/validator-mainnet/canonical-chain-upgrade-v1.21.0) for activation. |
-
-For a node that needs to sync now, match the active version shown on the [Mainnet Chain Portal](https://chain.injective.network) or [Testnet Chain Portal](https://chain.injective.network/testnet).
-
-From the matching release, download `linux-amd64.zip` into a clean directory and verify it against the checksum published with the release. Extract and install the binary and the bundled Wasm runtime library:
+For Linux x86_64, check the active version on the [Mainnet Chain Portal](https://chain.injective.network) or [Testnet Chain Portal](https://chain.injective.network/testnet). Download the matching `linux-amd64.zip` from [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases) and verify its published checksum before extracting it.
 
 ```bash
 unzip linux-amd64.zip
@@ -27,13 +28,3 @@ injectived version
 ```
 
 Verify that the output reports the version you selected. Validator operators should also install `peggo` from the same archive with `sudo install -m 0755 peggo /usr/bin/peggo`. See [Peggo Bridge](/infra/validator-mainnet/peggo) for configuration.
-
-## Getting started with Docker
-
-For local development, use the published Injective Core image. Replace the tag with the version required by your example.
-
-```bash
-docker run --rm injectivelabs/injective-core:v1.21.0 injectived version
-```
-
-See [Using injectived](/developers/injectived/use) for CLI commands or [Run a local native node](/developers-native/developer-setup/local-network) for local chain setup.

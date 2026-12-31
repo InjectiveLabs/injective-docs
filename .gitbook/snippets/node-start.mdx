@@ -1,0 +1,15 @@
+```bash
+docker run -d --name "${NODE_NAME:?Set NODE_NAME first}" \
+  --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=${INJ_HOME:?Set INJ_HOME first},dst=/node" \
+  -p 26656:26656 -p 127.0.0.1:26657:26657 \
+  "${INJ_IMAGE:?Set INJ_IMAGE first}" injectived start --home /node \
+  --rpc.laddr tcp://0.0.0.0:26657
+
+docker logs --tail 50 "$NODE_NAME"
+curl -fsS http://127.0.0.1:26657/status | jq '{
+  network: .result.node_info.network,
+  height: .result.sync_info.latest_block_height,
+  catching_up: .result.sync_info.catching_up
+}'
+```

@@ -25,3 +25,12 @@ nav a[href*="/upgrade/latest"] {
   padding: 4px 10px !important;
   border-radius: 6px !important;
 }
+
+/* Highlight the clickable group overviews in the EVM sidebar. */
+:is(#sidebar, #sidebar-content, [data-component-name="sidebar"]) a:is(
+  [href$="/developers-evm/tokens"],
+  [href$="/developers-evm/precompiles"],
+  [href$="/developers-evm/infrastructure-and-tooling"]
+) {
+  font-weight: 700;
+}

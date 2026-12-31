@@ -1,7 +1,9 @@
 ---
 title: 你的第一个 CosmWasm 智能合约
-updatedAt: "2026-02-13"
+updatedAt: "2026-12-31"
 ---
+
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
 
 在本节中，我们将解释如何设置 CosmWasm 智能合约开发环境。
 
@@ -401,46 +403,16 @@ git-fetch-with-cli = true
 
 ## 安装 `injectived`
 
-`injectived` 是连接到 Injective 并使你能够与 Injective 区块链交互的命令行界面和守护进程。
+请按[安装指南](/cn/developers/injectived/install)使用 Docker 或 Linux 二进制文件。 请在宿主机安装 `jq`，在包含 `artifacts` 的独立测试目录中运行以下 Docker 函数。后续步骤请使用同一终端和目录。已安装 Linux 二进制文件的用户可跳过此函数。
 
-如果你想使用 CLI 在本地与智能合约交互，你必须安装 `injectived`。为此，你可以按照 [injectived 安装指南](/developers/injectived/install)中的安装指南进行操作。
+<InjectivedDocker />
 
-或者，已准备好 Docker 镜像以使本教程更容易。
-
-<Callout icon="info" color="#07C1FF" iconType="regular">
-如果你从二进制文件安装 `injectived`，请忽略 docker 命令。
-在[公共端点部分](/infra/public-endpoints)，你可以找到正确的 --node 信息以与主网和测试网交互。
-</Callout>
-
-执行此命令将使 docker 容器无限期执行。
+<Warning>
+  请使用临时测试网账户。测试密钥环以明文存储密钥，请勿将 `.injectived` 提交到版本库。
+</Warning>
 
 ```bash
-docker run --name="injective-core-staging" \
--v=<directory_to_which_you_cloned_cw-template>/artifacts:/var/artifacts \
---entrypoint=sh public.ecr.aws/l9h3g6c6/injective-core:staging \
--c "tail -F anything"
-```
-
-注意：`directory_to_which_you_cloned_cw-template` 必须是绝对路径。可以通过在 CosmWasm/cw-counter 目录内运行 `pwd` 命令轻松找到绝对路径。
-
-打开一个新终端并进入 Docker 容器以初始化链：
-
-```bash
-docker exec -it injective-core-staging sh
-```
-
-让我们首先添加 `jq` 依赖项，稍后会用到：
-
-```bash
-# 在 "injective-core-staging" 容器内
-apk add jq
-```
-
-现在我们可以继续进行本地链初始化并添加一个名为 `testuser` 的测试用户（提示时使用 12345678 作为密码）。我们只会使用测试用户来生成一个新的私钥，稍后将用于在测试网上签署消息：
-
-```sh
-# 在 "injective-core-staging" 容器内
-injectived keys add testuser
+injectived keys add testuser --keyring-backend test
 ```
 
 **输出**
@@ -461,12 +433,11 @@ wash wise evil buffalo fiction quantum planet dial grape slam title salt dry and
 花点时间记下地址或将其导出为环境变量，因为你需要它来继续：
 
 ```bash
-# 在 "injective-core-staging" 容器内
-export INJ_ADDRESS= <your inj address>
+export INJ_ADDRESS="$(injectived keys show testuser -a --keyring-backend test)"
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-你可以使用 [Injective 测试水龙头](https://faucet.injective.network/) 为你最近生成的测试地址请求测试网资金。
+你可以使用 [Injective 测试水龙头](https://testnet.faucet.injective.network/) 为你最近生成的测试地址请求测试网资金。
 </Callout>
 
 现在你已成功创建 `testuser` 一个 Injective 测试网。在从水龙头请求 `testnet` 资金后，它应该也持有一些资金。
@@ -484,9 +455,8 @@ curl -X GET "https://sentry.lcd.testnet.injective.network/cosmos/bank/v1beta1/ba
 现在是时候将你在前面步骤中编译的 `.wasm` 文件上传到 Injective 测试网了。请注意，主网的程序不同，[需要治理提案。](../mainnet-deployment-guide/)
 
 ```bash
-# 在 "injective-core-staging" 容器内，或者如果在本地运行 injectived，则从合约目录
-yes 12345678 | injectived tx wasm store artifacts/my_first_contract.wasm \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm store artifacts/my_first_contract.wasm \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443
@@ -616,9 +586,9 @@ cargo schema
 
 ```bash
 INIT='{"count":99}'
-yes 12345678 | injectived tx wasm instantiate $CODE_ID $INIT \
+injectived tx wasm instantiate $CODE_ID $INIT \
 --label="CounterTestInstance" \
---from=$(echo $INJ_ADDRESS) \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj \
 --gas=2000000 \
@@ -685,7 +655,7 @@ injectived query wasm contract-state smart inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlc
 
 ```bash
 INCREMENT='{"increment":{}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \
@@ -699,15 +669,14 @@ yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcp
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-**yes 12345678 |** 自动将密码传递（管道）到 **injectived tx wasm execute** 的输入，这样你就不需要手动输入。
 </Callout>
 
 要重置计数器：
 
 ```bash
 RESET='{"reset":{"count":999}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \

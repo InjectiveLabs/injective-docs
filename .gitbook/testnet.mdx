@@ -2,7 +2,7 @@
 title: "Injective Testnet"
 sidebarTitle: "Overview"
 description: "Connect to Injective Testnet and test tokens, bridges, native swaps, and IBC integrations."
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
 Injective Testnet is a staging network for validating integrations before mainnet. It runs the native chain and EVM, so you can test transactions, contracts, and upcoming releases on the same network.
@@ -12,13 +12,22 @@ Injective Testnet is a staging network for validating integrations before mainne
 | Native | `injective-888` |
 | EVM | `1439` |
 
-The latest Testnet binary is `v1.21.0-beta.2`. Download Testnet `-beta` binaries from [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases).
+Check the active version on the [Testnet Chain Portal](https://chain.injective.network/testnet). Follow the [testnet node guide](/infra/join-a-network) to start a Docker node or [use the Docker helper](/developers/injectived/install#getting-started-with-docker) for CLI commands.
+
+<Columns cols={2}>
+  <Card title="Testnet INJ Faucet" icon="faucet" href="https://testnet.faucet.injective.network/">
+    Get test INJ to pay transaction fees.
+  </Card>
+  <Card title="EVM Testnet Explorer" icon="magnifying-glass" href="https://testnet.blockscout.injective.network/blocks">
+    Check blocks, transactions and contracts on Blockscout.
+  </Card>
+</Columns>
 
 ## Connecting to Testnet
 
 <Columns cols={3}>
   <Card title="Run a Node" icon="server" href="/infra/join-a-network" arrow="true">
-    Install the testnet binary, configure your node, and sync it to the network.
+    Start a Docker node and sync it with Injective Testnet.
   </Card>
   <Card title="Connect a Wallet or App" icon="wallet" href="/developers-evm/network-information" arrow="true">
     Add Injective Testnet to your EVM wallet or configure your app’s JSON-RPC connection.

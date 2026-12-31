@@ -1,7 +1,9 @@
 ---
 title: Your First CosmWasm Smart Contract
-updatedAt: "2025-11-27"
+updatedAt: "2026-12-31"
 ---
+
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
 
 Within this section, we'll explain how to setup your environment for CosmWasm Smart Contracts Development.
 
@@ -401,46 +403,16 @@ This produces an `artifacts` directory with a `PROJECT_NAME.wasm`, as well as `c
 
 ## Install `injectived`
 
-`injectived` is the command-line interface and daemon that connects to Injective and enables you to interact with the Injective blockchain.
+Use the [Docker helper or Linux binary](/developers/injectived/install) for your network. For Docker, run the helper below in a fresh test directory containing your `artifacts` folder. Use the same terminal and directory throughout. Install `jq` on the host. If you already have the Linux binary, skip the helper.
 
-If you want to interact with your Smart Contract locally using CLI, you have to have `injectived` installed. To do so, you can follow the installation guidelines in the [injectived installation guide](/developers/injectived/install).
+<InjectivedDocker />
 
-Alternatively, a Docker image has been prepared to make this tutorial easier.
-
-<Callout icon="info" color="#07C1FF" iconType="regular">
-If you install `injectived` from the binary, ignore the docker commands.
-Use the Chain RPC from [Mainnet Public Endpoints](/infra/public-endpoints) or [Testnet Public Endpoints](/testnet/public-endpoints) as your `--node` URL.
-</Callout>
-
-Executing this command will make the docker container execute indefinitely.
+<Warning>
+  Use a disposable testnet account. The test keyring stores keys unencrypted. Keep `.injectived` outside source control.
+</Warning>
 
 ```bash
-docker run --name="injective-core-staging" \
--v=<directory_to_which_you_cloned_cw-template>/artifacts:/var/artifacts \
---entrypoint=sh public.ecr.aws/l9h3g6c6/injective-core:staging \
--c "tail -F anything"
-```
-
-Note: `directory_to_which_you_cloned_cw-template` must be an absolute path. The absolute path can easily be found by running the `pwd` command from inside the CosmWasm/cw-counter directory.
-
-Open a new terminal and go into the Docker container to initialize the chain:
-
-```bash
-docker exec -it injective-core-staging sh
-```
-
-Let’s start by adding `jq` dependency, which will be needed later on:
-
-```bash
-# inside the "injective-core-staging" container
-apk add jq
-```
-
-Now we can proceed to local chain initialization and add a test user called `testuser` (when prompted use 12345678 as password). We will only use the test user to generate a new private key that will later on be used to sign messages on the testnet:
-
-```sh
-# inside the "injective-core-staging" container
-injectived keys add testuser
+injectived keys add testuser --keyring-backend test
 ```
 
 **OUTPUT**
@@ -461,12 +433,11 @@ wash wise evil buffalo fiction quantum planet dial grape slam title salt dry and
 Take a moment to write down the address or export it as an env variable, as you will need it to proceed:
 
 ```bash
-# inside the "injective-core-staging" container
-export INJ_ADDRESS= <your inj address>
+export INJ_ADDRESS="$(injectived keys show testuser -a --keyring-backend test)"
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-You can request testnet funds for your recently generated test address using the [Injective test faucet](https://faucet.injective.network/).
+You can request testnet funds for your recently generated test address using the [Injective test faucet](https://testnet.faucet.injective.network/).
 </Callout>
 
 Now you have successfully created `testuser` an Injective Testnet. It should also hold some funds after requesting `testnet` funds from the faucet.
@@ -484,9 +455,8 @@ curl -X GET "https://sentry.lcd.testnet.injective.network/cosmos/bank/v1beta1/ba
 Now it's time to upload the `.wasm` file that you compiled in the previous steps to the Injective Testnet. Please note that the procedure for mainnet is different and [requires a governance proposal.](../mainnet-deployment-guide/)
 
 ```bash
-# inside the "injective-core-staging" container, or from the contract directory if running injectived locally
-yes 12345678 | injectived tx wasm store artifacts/my_first_contract.wasm \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm store artifacts/my_first_contract.wasm \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443
@@ -616,9 +586,9 @@ To instantiate the contract, run the following CLI command with the code_id you 
 
 ```bash
 INIT='{"count":99}'
-yes 12345678 | injectived tx wasm instantiate $CODE_ID $INIT \
+injectived tx wasm instantiate $CODE_ID $INIT \
 --label="CounterTestInstance" \
---from=$(echo $INJ_ADDRESS) \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj \
 --gas=2000000 \
@@ -685,7 +655,7 @@ Let's now interact with the contract by incrementing the counter.
 
 ```bash
 INCREMENT='{"increment":{}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \
@@ -699,15 +669,14 @@ If we query the contract for the count, we see:
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-**yes 12345678 |** automatically pipes (passes) the passphrase to the input of **injectived tx wasm execute** so you do not need to enter it manually.
 </Callout>
 
 To reset the counter:
 
 ```bash
 RESET='{"reset":{"count":999}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \
