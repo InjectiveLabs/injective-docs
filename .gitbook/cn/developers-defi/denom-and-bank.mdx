@@ -1,181 +1,43 @@
 ---
 title: Denom 元数据
-updatedAt: "2026-02-13"
+updatedAt: "2026-12-15"
 ---
 
 `denom` 是代币在 Injective 的 `Bank` 模块中的表示方式。这些资产可用于交易、在 exchange 模块上创建新市场、参与拍卖、转账到另一个地址等。
 
 开发者和交易者最大的痛点之一是获取这些 `denom` 的元数据。此元数据包括 `decimals`、`symbol`、`name` 等。
 
-本指南展示了如何直接从 `injective-lists` 仓库获取 `denom` 元数据并将其映射到你的 `denom`。你也可以使用这种方法为现货和衍生品市场映射 `denom` 的元数据。
+## 查询链上数据
 
-## Injective Lists
+请直接查询 Injective 链以获取当前的 Bank denom、已注册的 ERC-20 代币对和链上 Bank 元数据。使用余额返回的完整 `denom`，或市场返回的 `base_denom` 和 `quote_denom`。`USDC` 等代币符号可能对应多个资产。
 
-`injective-lists` 是一个公共仓库，保存 Injective 上所有代币的元数据信息。它是此特定信息最新和最可靠的来源。你可以通过为此仓库创建 PR 来提交你的代币信息。请确保正确指定字段。特别是，`"denom"` 字段（阅读关于[代币标准](/defi/tokens/)）应根据代币标准具有相应的 `ibc`、`peggy` 和 `factory` 前缀。
+下面的主网 INJ/USDC 示例先读取市场 denom，再查询原生 USDC 的 Bank 元数据和已注册的 ERC-20 代币对。查询其他网络时，请使用该网络的 [REST 端点](https://chain.injective.network/rpcs)和市场 ID。
 
-链上新 `denom` 的元数据每 30 分钟自动获取一次，`json` 文件会重新生成。
+```bash
+LCD=https://sentry.lcd.mainnet.asia.injective.network
+MARKET_ID=0xa8c14f892f7f7d2516442220a05b652d5afee3f57a5495981dfad7c99ef78e84
 
-你可以前往 [https://github.com/InjectiveLabs/injective-lists/tree/master/json/tokens](https://github.com/InjectiveLabs/injective-lists/tree/master/json/tokens) 文件夹，根据环境下载元数据：
+curl -fsS "$LCD/injective/exchange/v2/spot/markets/$MARKET_ID" \
+  | jq '.market | {base_denom, quote_denom}'
 
-1. [主网原始 JSON](https://raw.githubusercontent.com/InjectiveLabs/injective-lists/refs/heads/master/json/tokens/mainnet.json)
-2. [测试网原始 JSON](https://github.com/InjectiveLabs/injective-lists/blob/master/json/tokens/testnet.json)
+DENOM='erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a'
 
-获得 JSON 后，你必须将元数据与特定的 `denom` 映射。
+curl -fsSG "$LCD/cosmos/bank/v1beta1/denoms_metadata_by_query_string" \
+  --data-urlencode "denom=$DENOM" | jq '.metadata'
 
-此元数据信息的接口是
-
-```typescript
-export interface Token {
-  name: string;
-  logo: string;
-  symbol: string;
-  decimals: number;
-  coinGeckoId: string;
-  denom: string;
-  address: string;
-  tokenType: string;
-  tokenVerification: string;
-}
+curl -fsSG "$LCD/injective/erc20/v1beta1/token_pair_by_denom" \
+  --data-urlencode "bank_denom=$DENOM" | jq '.token_pair'
 ```
 
-### Bank 余额
+如果没有 Bank 元数据记录，表示链上没有该 denom 的元数据。对于没有注册代币对的 EVM 原生 MTS 代币，Bank denom 由合约地址派生。参见 [ERC20 模块](/developers-evm/erc20-module)和 [Injective 上的 USDC](/developers-defi/usdc-stablecoin)。
 
-假设你获取特定地址的 bank 余额（如下面使用 TypeScript 的示例所示），你可以轻松地将其映射到上述 JSON 文件中的元数据信息
+## 使用 BFF 获取展示元数据
 
-```typescript
-import { config } from "dotenv";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
-import { IndexerGrpcPortfolioApi } from "@injectivelabs/sdk-ts/client/indexer";
+使用链上返回的完整 denom 查询 BFF 展示元数据。有关浏览代币和批量查询，请参见[代币 API](/cn/developers/assets/injective-list)。
 
-config();
-
-/** 查询示例 */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.MainnetSentry);
-  const chainGrpcBankApi = new ChainGrpcBankApi(endpoints.grpc);
-
-  const injectiveAddress = "inj...";
-  const { balances } = chainGrpcBankApi.fetchBalances(injectiveAddress);
-
-  console.log(bankBalances);
-
- const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string
-  }[];
-  const balances = bankBalances.map((balance) => {
-    const meta = metadata.find((m) => m.denom === balance.denom);
-
-    return {
-      ...balance,
-      ...meta,
-    };
-  }
-
-  console.log(balances)
-})();
-```
-
-现在，你的 bank 余额拥有你需要的所有元数据信息（包括 `decimals`、`symbol`、`name`、`logo` 等）。
-
-### 现货市场
-
-与 Bank 余额类似，你可以使用相同的方法将现货市场中的 `denom` 与其元数据映射。
-
-```typescript
-import { config } from "dotenv";
-import { readFile } from "fs/promises";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { IndexerGrpcSpotApi } from "@injectivelabs/sdk-ts/client/indexer";
-
-config();
-
-/** 查询示例 */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.Testnet);
-  const indexerGrpcSpotApi = new IndexerGrpcSpotApi(endpoints.indexer);
-
-  const markets = await indexerGrpcSpotApi.fetchMarkets();
-
-  console.log(markets);
-
-  const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string;
-  }[];
-  const marketsWithMetadata = markets.map((market) => {
-    const baseTokenMetadata = metadata.find(
-      (m) => m.denom === market.baseDenom
-    );
-    const quoteTokenMetadata = metadata.find(
-      (m) => m.denom === market.quoteDenom
-    );
-
-    return {
-      ...market,
-      baseTokenMetadata,
-      quoteTokenMetadata,
-    };
-  });
-
-  console.log(marketsWithMetadata);
-})();
-```
-
-### 衍生品市场
-
-与 Bank 余额类似，你可以使用相同的方法将衍生品市场中的 `denom` 与其元数据映射。
-
-```typescript
-import { config } from "dotenv";
-import { readFile } from "fs/promises";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { IndexerGrpcDerivativesApi } from "@injectivelabs/sdk-ts/client/indexer";
-
-config();
-
-/** 查询示例 */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.Testnet);
-  const indexerGrpcDerivativeApi = new IndexerGrpcDerivativesApi(
-    endpoints.indexer
-  );
-
-  const markets = await indexerGrpcDerivativeApi.fetchMarkets();
-
-  console.log(markets);
-
-  const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string;
-  }[];
-  const marketsWithMetadata = markets.map((market) => {
-    const baseTokenMetadata = metadata.find(
-      (m) => m.denom === market.baseDenom
-    );
-
-    return {
-      ...market,
-      quoteTokenMetadata,
-    };
-  });
-
-  console.log(marketsWithMetadata);
-})();
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens/lookup' \
+  -H 'Content-Type: application/json' \
+  --data '{"network":"mainnet","denoms":["inj","erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a"]}' \
+  | jq '.data'
 ```

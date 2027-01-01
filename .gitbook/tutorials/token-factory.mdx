@@ -1,0 +1,691 @@
+---
+title: Create a Native Token with TokenFactory
+sidebarTitle: Native token with TokenFactory
+description: Build a native token on Injective testnet, check fees and metadata, calculate your initial supply and verify an optional ERC-20 pair.
+updatedAt: "2026-12-31"
+---
+
+import { AddressPopup, AddressConverter, convertAddress } from "/snippets/address-converter.jsx"
+
+Use this walkthrough for a **new native token on Injective testnet** (`injective-888`). Prefer Solidity? [Create an ERC-20 on Injective EVM](/tutorials/injective-evm). If you already have a token on another network, [choose its origin](/developers-defi/token-launch) first.
+
+1. [Choose token settings](#choose-token-settings)
+2. [Create the denom](#create-the-denom)
+3. [Verify metadata](#verify-metadata)
+4. [Mint and check the balance](#mint-and-check-the-balance)
+5. [Check the ERC-20 pair](#check-the-erc-20-pair) (optional)
+6. [Prepare a new pair](#prepare-a-new-pair) (optional)
+
+[Fund your account with test INJ](https://testnet.faucet.injective.network/). Choose a workflow below for [Injective testnet (1439)](/testnet/public-endpoints). Your choice applies to every step. Both examples are available to copy.
+
+<Note>
+  Use a test account. Never enter a seed phrase or private key.
+</Note>
+
+export const TokenCode = ({cli, js, mode}) => {
+  const [notice, setNotice] = useState("")
+  useEffect(() => setNotice(""), [cli, js])
+  const [other, setOther] = useState(false)
+  const copy = async (code, label) => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setNotice(label + " copied")
+    } catch {
+      setOther(true)
+      setNotice("Select the code below and copy it manually.")
+    }
+  }
+  const primary = mode === "cli" ? cli : js
+  const secondary = mode === "cli" ? js : cli
+  return (
+    <div className="my-3">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" className="rounded-lg border px-3 py-2 font-semibold" onClick={() => copy(cli, "CLI")}>Copy CLI</button>
+        {js && <button type="button" className="rounded-lg border px-3 py-2 font-semibold" onClick={() => copy(js, "JavaScript")}>Copy JavaScript</button>}
+        <span role="status">{notice}</span>
+      </div>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all"><code>{primary}</code></pre>
+      {secondary && <details open={other} onToggle={event => setOther(event.currentTarget.open)}>
+        <summary>View {mode === "cli" ? "JavaScript" : "CLI"}</summary>
+        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all"><code>{secondary}</code></pre>
+      </details>}
+    </div>
+  )
+}
+
+export const TestnetRead = ({url, label, field, mode, disabled = false}) => {
+  const [result, setResult] = useState("")
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    if (disabled) {
+      setResult("Enter a valid factory denom" + (field === "balance" ? " and recipient address" : "") + " above to run this lookup.")
+      return
+    }
+    setBusy(true)
+    setResult("")
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10000)
+    try {
+      const response = await fetch(url, {signal: controller.signal, cache: "no-store", credentials: "omit"})
+      if (!response.ok) throw new Error("Testnet returned HTTP " + response.status + ". Check the request and transaction status.")
+      const data = await response.json()
+      const value = data?.[field]
+      if (value == null) throw new Error("The expected field is missing. Inspect the response before continuing.")
+      setResult(JSON.stringify(value, null, 2))
+    } catch (error) {
+      setResult((error.name === "AbortError" ? "Request timed out." : error.message) + " Open the endpoint directly or retry.")
+    } finally {
+      clearTimeout(timer)
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="my-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="button" disabled={busy || (mode !== "cli" && disabled)} onClick={run} style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="disabled:cursor-not-allowed disabled:opacity-60 rounded-lg px-4 py-2 text-sm font-semibold">{busy ? "Checking testnet…" : label}</button>
+        {!disabled && <a className="text-sm" href={url} target="_blank" rel="noopener noreferrer">Open endpoint</a>}
+      </div>
+      {!disabled && <div className="mt-3 break-all font-mono text-xs">{url}</div>}
+      {!disabled && <TokenCode mode={mode} cli={'curl -fsS "' + url + '"'} js={'const response = await fetch(' + JSON.stringify(url) + ');\nif (!response.ok) throw new Error(String(response.status));\nconst data = await response.json();\nconsole.log(data.' + field + ');'} />}
+      <div role="status">{result && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all">{result}</pre>}</div>
+    </div>
+  )
+}
+
+export const TokenAction = ({mode, wallet, connect, connecting, connectionError, checkWallet, chain, lcd, node, evmChain, creator, kind, msg, args, title, summary}) => {
+  const [review, setReview] = useState(null)
+  const [receipt, setReceipt] = useState(null)
+  const [height, setHeight] = useState(null)
+  const expired = Boolean(receipt?.bytes && height >= review?.timeout)
+  useEffect(() => {
+    if (!receipt?.bytes) return
+    let stopped = false
+    let timer
+    const tick = async () => {
+      try {
+        const res = await fetch(lcd + "/cosmos/base/tendermint/v1beta1/blocks/latest", {cache:"no-store", credentials:"omit", signal:AbortSignal.timeout(6000)})
+        const block = await res.json()
+        const header = block.block?.header || block.sdk_block?.header
+        if (!stopped && header?.chain_id === chain && Number(header.height) > 0) {
+          setHeight(Number(header.height))
+          if (Number(header.height) >= review.timeout) return
+        }
+      } catch {
+        if (!stopped) setHeight(null)
+      }
+      if (!stopped) timer = setTimeout(tick, 3000)
+    }
+    tick()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [receipt, review])
+  const [walletError, setWalletError] = useState("")
+  const [waiting, setWaiting] = useState(false)
+  const gasPath = "/injective/txfees/v1beta1/cur_eip_base_fee"
+  const modulePath = kind === "create" ? "/injective/tokenfactory/v1beta1/params" : kind === "pair" ? "/injective/erc20/v1beta1/params" : ""
+  const gas = kind === "pair" ? 3000000 : 1000000
+  const moduleCost = params => {
+    if (!modulePath) return BigInt(0)
+    const value = params?.params?.denom_creation_fee
+    const coins = Array.isArray(value) ? value : [value]
+    if (coins.some(c => c?.denom !== "inj" || typeof c.amount !== "string" || !/^\d+$/.test(c.amount))) throw new Error("Unexpected fee response")
+    return coins.reduce((total, coin) => total + BigInt(coin.amount), BigInt(0))
+  }
+  const [fees, setFees] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const scaledPrice = price => {
+    const rate = price?.base_fee?.base_fee
+    if (typeof rate !== "string" || !/^\d+(\.\d{1,18})?$/.test(rate)) throw new Error("Unexpected base gas price")
+    const [whole, fraction = ""] = rate.split(".")
+    const scaled = BigInt(whole + fraction.padEnd(18, "0"))
+    if (!scaled) throw new Error("No positive gas price")
+    return scaled
+  }
+  const loadFees = async () => {
+    setBusy(true)
+    setReview(null)
+    setReceipt(null)
+    setWalletError("")
+    setFees(null)
+    setError("")
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10000)
+    try {
+      const get = async url => {
+        const res = await fetch(url, {signal: controller.signal, cache: "no-store", credentials: "omit"})
+        if (!res.ok) throw new Error("HTTP " + res.status)
+        return res.json()
+      }
+      const [params, price] = await Promise.all([modulePath ? get(lcd + modulePath) : null, get(lcd + gasPath)])
+      const scaled = scaledPrice(price)
+      const divisor = BigInt("10000000000000000000")
+      const network = (scaled * BigInt(gas) * BigInt(12) + divisor - BigInt(1)) / divisor
+      const moduleFee = moduleCost(params)
+      setFees({network, moduleFee, time: new Date().toISOString().slice(11,19)})
+    } catch (err) {
+      setError("Could not refresh testnet fees. Check the endpoints and retry.")
+    } finally {
+      clearTimeout(timer)
+      setBusy(false)
+    }
+  }
+  const inj = value => {
+    const digits = value.toString().padStart(19, "0")
+    return (digits.slice(0, -18) + "." + digits.slice(-18)).replace(/\.?0+$/, "") + " INJ"
+  }
+  const requestKey = JSON.stringify([msg, fees?.time, fees?.network.toString(), fees?.moduleFee.toString()])
+  const active = useRef(true)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+  const walletReady = Boolean(wallet && wallet.address === creator && fees)
+  const reviewCurrent = walletReady && review?.key === requestKey
+  const accountState = async () => {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 10000)
+    const get = async path => {
+      const res = await fetch(lcd + path, {signal:ctrl.signal, cache:"no-store", credentials:"omit"})
+      if (!res.ok) throw new Error("Testnet lookup failed. Check your account and fund it with test INJ.")
+      return res.json()
+    }
+    try {
+      const [block, auth, bank, params, price] = await Promise.all([
+        get("/cosmos/base/tendermint/v1beta1/blocks/latest"),
+        get("/cosmos/auth/v1beta1/accounts/" + creator),
+        get("/cosmos/bank/v1beta1/balances/" + creator + "/by_denom?denom=inj"),
+        modulePath ? get(modulePath) : null,
+        get(gasPath)
+      ])
+      const header = block?.block?.header || block?.sdk_block?.header
+      if (header?.chain_id !== chain) throw new Error("Native network mismatch. Expected injective-888.")
+      const account = auth?.account?.base_account || auth?.account
+      const natural = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value))
+      if (account?.address !== creator || !natural(account.account_number) || !natural(account.sequence) || !natural(header.height) || !Number(header.height)) throw new Error("Unable to verify the testnet account or height.")
+      if (scaledPrice(price) * BigInt(gas) > fees.network * BigInt("1000000000000000000")) throw new Error("Gas price increased beyond the estimate. Refresh fees and review again.")
+      if (moduleCost(params) !== fees.moduleFee) throw new Error("Module fee changed. Refresh fees and review again.")
+      if (bank?.balance?.denom !== "inj" || !/^\d+$/.test(bank.balance.amount)) throw new Error("Unable to read your test INJ balance.")
+      const balance = BigInt(bank.balance.amount)
+      if (balance < fees.network + fees.moduleFee) throw new Error("Insufficient test INJ for the transaction fees.")
+      if (!account.pub_key?.key || account.pub_key["@type"] !== "/injective.crypto.v1beta1.ethsecp256k1.PubKey") throw new Error("This account needs a registered Injective public key. Use the CLI for your first native testnet transaction or connect a previously used account.")
+      return {publicKey:account.pub_key, accountNumber:Number(account.account_number), sequence:Number(account.sequence), height:Number(header.height), balance}
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  const txPath = lcd + "/cosmos/tx/v1beta1/"
+  const post = async (path, body) => {
+    const response = await fetch(txPath + path, {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+      credentials:"omit", redirect:"error", signal:AbortSignal.timeout(15000)
+    })
+    if (!response.ok) throw new Error("Testnet request failed (" + response.status + ").")
+    return response.json()
+  }
+  const prepare = async () => {
+    if (!walletReady || busy || waiting) return
+    setWaiting(true)
+    setWalletError("")
+    setReview(null)
+    setReceipt(null)
+    try {
+      await checkWallet(wallet)
+      const state = await accountState()
+      await checkWallet(wallet)
+      const timeout = state.height + 60
+      const context = {account_number:state.accountNumber, chain_id:chain, fee:{amount:[{denom:"inj", amount:fees.network.toString()}], gas}, memo:"", sequence:state.sequence, timeout_height:timeout}
+      const typed = {
+        types:{
+          EIP712Domain:[{name:"name",type:"string"},{name:"version",type:"string"},{name:"chainId",type:"uint256"},{name:"verifyingContract",type:"address"},{name:"salt",type:"string"}],
+          Tx:[{name:"context",type:"string"},{name:"msgs",type:"string"}]
+        },
+        primaryType:"Tx",
+        domain:{name:"Injective Web3", version:"1.0.0", chainId:evmChain, verifyingContract:"0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC", salt:"0"},
+        message:{context:JSON.stringify(context), msgs:JSON.stringify([msg])}
+      }
+      const tx = {
+        body:{messages:[msg], timeout_height:String(timeout), extension_options:[
+          {"@type":"/injective.types.v1beta1.ExtensionOptionsWeb3Tx", typedDataChainID:String(Number(evmChain))}
+        ]},
+        auth_info:{
+          signer_infos:[{public_key:state.publicKey, mode_info:{single:{mode:"SIGN_MODE_EIP712_V2"}}, sequence:String(state.sequence)}],
+          fee:{amount:context.fee.amount, gas_limit:String(gas)}
+        },
+        signatures:[]
+      }
+      const {tx_bytes} = await post("encode", {tx})
+      if (!tx_bytes || atob(tx_bytes).charCodeAt(0) !== 10) throw new Error("Unable to encode the testnet transaction.")
+      setReview({key:requestKey, state, timeout, typed, msg, tx_bytes})
+    } catch (err) {
+      setWalletError(err.message)
+    } finally {
+      setWaiting(false)
+    }
+  }
+  const handoff = async () => {
+    if (!reviewCurrent || busy || waiting || receipt) return
+    setWaiting(true)
+    setWalletError("")
+    try {
+      await checkWallet(wallet)
+      const latest = await accountState()
+      if (latest.height >= review.timeout || latest.sequence !== review.state.sequence || latest.accountNumber !== review.state.accountNumber) throw new Error("The review expired. Prepare a new request.")
+      await checkWallet(wallet)
+      if (!active.current) return
+      const signature = await wallet.provider.request({method:"eth_signTypedData_v4", params:[wallet.hex, JSON.stringify(review.typed)]})
+      if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) throw new Error("Unexpected wallet response.")
+      const bytes = atob(review.tx_bytes) + String.fromCharCode(26, 65, ...signature.slice(2).match(/../g).map(v => parseInt(v,16)))
+      const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes, c => c.charCodeAt(0)))
+      const hash = Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2,"0")).join("").toUpperCase()
+      setReceipt({key:review.key, bytes:btoa(bytes), hash})
+    } catch (err) {
+      setReview(null)
+      setWalletError(err.code === 4001 ? "Cancelled in MetaMask. Nothing was submitted." : err.message)
+    } finally {
+      setWaiting(false)
+    }
+  }
+  const submit = async () => {
+    if (waiting || expired || !reviewCurrent || !receipt?.bytes) return
+    setWaiting(true)
+    setWalletError("")
+    try {
+      const latest = await accountState()
+      await checkWallet(wallet)
+      if (!active.current) return
+      if (latest.height >= review.timeout || latest.sequence !== review.state.sequence || latest.accountNumber !== review.state.accountNumber) throw new Error("Request expired or account changed. Refresh fees to start again.")
+      const pending = {key:receipt.key, hash:receipt.hash, status:"Sending to Injective testnet…"}
+      setReceipt(pending)
+      try {
+        const {tx_response:r} = await post("txs", {tx_bytes:receipt.bytes, mode:"BROADCAST_MODE_SYNC"})
+        if (r?.txhash?.toUpperCase() !== pending.hash || r.code == null) throw new Error()
+        if (Number(r.code) !== 0) setReceipt({...pending, done:true, status:"Rejected. " + (r.raw_log || r.code)})
+        else setReceipt({...pending, accepted:true, status:"Accepted by the testnet node. Checking for inclusion in a block…"})
+      } catch {
+        setReceipt({...pending, status:"Submission status unknown. Checking the hash automatically. Do not resubmit."})
+      }
+    } catch (err) {
+      setWalletError("Stopped before sending. " + err.message)
+    } finally {
+      setWaiting(false)
+    }
+  }
+  useEffect(() => {
+    if (!receipt || receipt.bytes || receipt.done || receipt.paused || waiting) return
+    let stopped = false
+    let timer
+    let attempts = 0
+    const check = async () => {
+      try {
+        const res = await fetch(txPath + "txs/" + receipt.hash, {cache:"no-store", credentials:"omit", signal:AbortSignal.timeout(5000)})
+        const r = res.ok && (await res.json()).tx_response
+        if (stopped) return
+        if (r?.txhash?.toUpperCase() === receipt.hash && Number(r.height) > 0 && r.code != null) {
+          setReceipt({...receipt, done:true, accepted:true, confirmed:Number(r.code) === 0, status:Number(r.code) === 0 ? "Confirmed at block " + r.height : "Failed. " + (r.raw_log || r.code)})
+          return
+        }
+      } catch {
+        if (stopped) return
+      }
+      if (++attempts < 10) timer = setTimeout(check, 2500)
+      else setReceipt({...receipt, paused:true, status:"Confirmation still unavailable. Check the hash before retrying."})
+    }
+    check()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [receipt, waiting])
+  const completed = receipt?.confirmed ? 3 : receipt?.accepted ? 2 : receipt ? 1 : 0
+  const failed = expired || (receipt?.done && !receipt.confirmed)
+  const cli = "injectived tx " + args + " --from=" + (creator || '"${CREATOR:?Set CREATOR to your public testnet address}"') +
+    " --chain-id=" + chain + " --node=" + node + " --gas=" + gas +
+    (fees ? " --fees=" + fees.network.toString() + "inj" : "") + " --generate-only"
+  const js = [
+    'import { getEip712TypedDataV2 } from "@injectivelabs/sdk-ts/core/tx";',
+    "",
+    "const message = " + JSON.stringify(msg, null, 2) + ";",
+    "const lcd = " + JSON.stringify(lcd) + ";",
+    "async function read(path) {",
+    "  const response = await fetch(lcd + path);",
+    "  if (!response.ok) throw new Error(String(response.status));",
+    "  return response.json();",
+    "}",
+    'const { account } = await read("/cosmos/auth/v1beta1/accounts/" + message.sender);',
+    "const base = account.base_account || account;",
+    'const { block } = await read("/cosmos/base/tendermint/v1beta1/blocks/latest");',
+    'if (block.header.chain_id !== "injective-888") throw new Error("Testnet only");',
+    'const price = await read("/injective/txfees/v1beta1/cur_eip_base_fee");',
+    'const [whole, fraction = ""] = price.base_fee.base_fee.split(".");',
+    'const rate = BigInt(whole + fraction.padEnd(18, "0"));',
+    'if (rate <= 0n || fraction.length > 18) throw new Error("Invalid gas price");',
+    'const fee = (rate * ' + gas + 'n * 12n + 10n ** 19n - 1n) / (10n ** 19n);',
+    "const unsigned = getEip712TypedDataV2({",
+    "  msgs: [{ toEip712V2: () => message }],",
+    "  evmChainId: 1439,",
+    '  tx: { chainId: "injective-888", accountNumber: base.account_number,',
+    "    sequence: base.sequence, timeoutHeight: String(Number(block.header.height) + 60) },",
+    '  fee: { gas: "' + gas + '", amount: [{ denom: "inj", amount: fee.toString() }] }',
+    "});",
+    "console.log(unsigned);"
+  ].join("\n")
+  return (
+    <div className="my-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+      <strong>{title}</strong>
+      <p className="break-all text-sm">{summary}</p>
+      <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" disabled={busy || waiting || Boolean(receipt && !receipt.bytes && !receipt.done)} onClick={loadFees}>{busy ? "Checking testnet…" : fees ? "Refresh fees" : "Fetch testnet fees"}</button>
+      {fees && <div className="my-3 text-sm">
+        {modulePath && <div>Module fee {inj(fees.moduleFee)}</div>}
+        <div>Network fee {inj(fees.network)}</div>
+        <strong>Estimated total {inj(fees.moduleFee + fees.network)}</strong>
+        <p>Checked at {fees.time} UTC. Gas limit {gas}. Includes 20% above the base gas price.</p>
+      </div>}
+      <p className="flex flex-wrap gap-4 text-sm">{modulePath && <a href={lcd + modulePath} target="_blank" rel="noopener noreferrer">Module fee</a>} <a href={lcd + gasPath} target="_blank" rel="noopener noreferrer">Gas price</a></p>
+      <div role="alert">{error || (!receipt && walletError)}</div>
+      {mode === "wallet" && <div className="my-4">
+        {!wallet ? <div>
+          <p>To sign here, connect MetaMask on Injective testnet (1439). The connected account becomes the creator.</p>
+          <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" disabled={connecting || busy} onClick={connect}>{connecting ? "Open MetaMask to continue…" : "Connect MetaMask"}</button>
+          <div role="alert">{connectionError}</div>
+        </div> : !fees && <p>Fetch testnet fees to enable review.</p>}
+        {!reviewCurrent && <div className="my-3 flex flex-wrap items-center gap-3">
+          <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" disabled={!walletReady || waiting || busy || connecting} onClick={prepare}>{waiting ? "Checking…" : "Create and review transaction"}</button>
+        </div>}
+        {reviewCurrent && <div className="mt-4 break-words">
+          <strong>{title} on injective-888</strong>
+          <div role="list" aria-label="Transaction progress" style={{display:"flex", margin:"20px 0 16px"}}>
+            {["Sign", "Submit", "Confirm"].map((label, index) => {
+              const done = index < completed
+              const current = index === completed
+              const color = current && failed ? "#b42318" : "#1762cb"
+              return (
+                <div key={label} role="listitem" aria-current={current ? "step" : undefined} style={{position:"relative", flex:1, textAlign:"center"}}>
+                  {index > 0 && <span aria-hidden="true" style={{position:"absolute", top:14, left:"calc(-50% + 19px)", width:"calc(100% - 38px)", height:2, backgroundColor:index <= completed ? "#1762cb" : "#94a3b8"}} />}
+                  <span aria-hidden="true" style={{display:"grid", placeItems:"center", margin:"0 auto 5px", width:30, height:30, borderRadius:"50%", border:"2px solid " + (done || current ? color : "#94a3b8"), backgroundColor:done ? color : current ? "#f8fafc" : "transparent", color:done ? "white" : current ? color : "inherit", fontWeight:700}}>{done ? "✓" : current && failed ? "!" : index + 1}</span>
+                  <span className="text-sm font-semibold">{done ? ["Signed","Submitted","Confirmed"][index] : label}</span>
+                </div>
+              )
+            })}
+          </div>
+          {!receipt && <p>Check the details below. Signing opens MetaMask. You choose when to submit.</p>}
+          {!receipt && <div>
+          <p>Balance {inj(review.state.balance)}. Expires at block {review.timeout}.</p>
+          <pre className="whitespace-pre-wrap break-all">{JSON.stringify(review.msg,null,2)}</pre>
+          <details><summary>Inspect unsigned EIP-712 data</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(review.typed, null, 2)}</pre></details>
+          </div>}
+          {receipt?.key === requestKey ? <div>
+            {receipt.bytes ? <div>
+              <div role="status">{waiting ? "Checking your account and fees before sending…" : expired ? "Expired before submission. Refresh fees and review again." : "Signed in MetaMask. Select Submit to testnet below to send this transaction."}</div>
+              <div role="alert" className="my-2 font-semibold">{walletError}</div>
+              {expired ? <button type="button" disabled={busy || waiting} onClick={loadFees}>Refresh fees and start again</button> : <div>
+                <p>{height ? (review.timeout - height) + " blocks remaining." : "Expires at block " + review.timeout + "."}</p>
+                <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60" disabled={waiting} onClick={submit}>{waiting ? "Checking…" : "Submit to testnet"}</button>
+              </div>}
+            </div> : <div aria-live="polite">
+              <div role="status" className="rounded-lg px-4 py-3 font-semibold" style={{backgroundColor:failed ? "#fff1ef" : "#eaf3ff", color:failed ? "#9e2319" : "#124ca5", borderLeft:"4px solid " + (failed ? "#b42318" : "#1762cb")}}>{receipt.status}</div>
+              <p className="break-all">Transaction hash {receipt.hash}</p>
+              <p><a href={txPath + "txs/" + receipt.hash} target="_blank" rel="noopener noreferrer">Look up transaction on testnet</a></p>
+              {receipt.paused && <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" disabled={waiting} onClick={() => setReceipt({...receipt, paused:false, status:"Checking confirmation…"})}>Check confirmation again</button>}
+              <p><a href="https://testnet.explorer.injective.network/" target="_blank" rel="noopener noreferrer">Testnet explorer</a></p>
+            </div>}
+          </div> : null}
+        </div>}
+        {!receipt && <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" disabled={!reviewCurrent || waiting || busy} onClick={handoff}>{waiting && reviewCurrent ? "Check MetaMask…" : "Sign in MetaMask"}</button>}
+      </div>}
+      {!creator && mode === "cli" && <TokenCode mode="cli" cli={cli} />}
+      {creator && (mode === "wallet" ? <details className="mt-4"><summary>View and copy CLI or JavaScript</summary><TokenCode mode={mode} cli={cli} js={js} /></details> : <TokenCode mode={mode} cli={cli} js={js} />)}
+
+    </div>
+  )
+}
+
+export const TokenWorkshop = () => {
+  const chain = "injective-888"
+  const lcd = "https://testnet.sentry.lcd.injective.network"
+  const node = "https://testnet.sentry.tm.injective.network:443"
+  const [form, setForm] = useState({creator: "", name: "ACME", symbol: "ACME", id: "acme", decimals: "6", amount: "", recipient: "", burn: false})
+  const [wallet, setWallet] = useState(null)
+  const [mode, setMode] = useState("cli")
+  const [walletError, setWalletError] = useState("")
+  const [waiting, setWaiting] = useState(false)
+  const evmChain = "0x59f"
+  const disconnect = () => {
+    setWallet(null)
+    setWalletError("")
+  }
+  useEffect(() => {
+    if (!wallet) return
+    const changed = () => {
+      disconnect()
+      setWalletError("Wallet changed. Reconnect on Injective testnet and review again.")
+    }
+    const events = ["chainChanged", "accountsChanged", "disconnect"]
+    events.forEach(key => wallet.provider.on?.(key, changed))
+    return () => events.forEach(key => wallet.provider.removeListener?.(key, changed))
+  }, [wallet])
+  const checkWallet = async current => {
+    const id = await current.provider.request({method:"eth_chainId"})
+    if (id !== evmChain) throw new Error("Select Injective testnet (1439) in MetaMask.")
+    const accounts = await current.provider.request({method:"eth_accounts"})
+    if (accounts[0]?.toLowerCase() !== current.hex) throw new Error("Account changed. Reconnect MetaMask.")
+  }
+  const findMetaMask = () => {
+    let provider
+    const announce = ({detail}) => {
+      if (detail?.info?.rdns === "io.metamask" && detail.provider?.request) provider = detail.provider
+    }
+    if (window.addEventListener) {
+      window.addEventListener("eip6963:announceProvider", announce)
+      try {
+        window.dispatchEvent(new Event("eip6963:requestProvider"))
+      } finally {
+        window.removeEventListener("eip6963:announceProvider", announce)
+      }
+    }
+    const injected = window.ethereum
+    return provider || (injected?.providers || [injected]).find(p => p?.isMetaMask && p.request)
+  }
+  const connect = async () => {
+    setWaiting(true)
+    setWalletError("")
+    let timer
+    try {
+      const provider = findMetaMask()
+      if (!provider) throw new Error("MetaMask was not detected. Enable the extension for this site and reload the page.")
+      const request = async (method, params) => {
+        try {
+          return await Promise.race([
+            provider.request(params ? {method, params} : {method}),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error("MetaMask did not respond. Open the extension, resolve any pending requests and reconnect.")), 60000)
+            })
+          ])
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      await request("eth_requestAccounts")
+      if (await request("eth_chainId") !== evmChain) {
+        try {
+          await request("wallet_switchEthereumChain", [{chainId:evmChain}])
+        } catch (err) {
+          if ((err.data?.originalError?.code ?? err.code) !== 4902) throw err
+          await request("wallet_addEthereumChain", [{
+            chainId:evmChain, chainName:"Injective Testnet",
+            rpcUrls:["https://k8s.testnet.json-rpc.injective.network/"],
+            nativeCurrency:{name:"Injective", symbol:"INJ", decimals:18},
+            blockExplorerUrls:["https://testnet.blockscout.injective.network/"]
+          }])
+        }
+        if (await request("eth_chainId") !== evmChain) throw new Error("Select Injective testnet (1439) in MetaMask and reconnect.")
+      }
+      const accounts = await request("eth_accounts")
+      const hex = accounts[0]?.toLowerCase()
+      if (!/^0x[0-9a-f]{40}$/.test(hex)) throw new Error("Select an EVM account in MetaMask.")
+      setMode("wallet")
+      setWallet({provider, hex, address:convertAddress(hex).address})
+    } catch (err) {
+      setWalletError(err.code === 4001 ? "Cancelled in MetaMask." : err.code === -32002 ? "Open MetaMask to finish the pending request, then reconnect." : err.message || "Connection failed. Open MetaMask and reconnect.")
+    } finally {
+      setWaiting(false)
+    }
+  }
+  const update = (key, value) => setForm(prev => ({...prev, [key]:value}))
+  const creator = wallet?.address || form.creator.trim()
+  const recipient = form.recipient.trim() || creator
+  const address = value => value.startsWith("inj1") && Boolean(convertAddress(value).address)
+  const validId = /^[A-Za-z0-9.]+(\/[A-Za-z0-9.]+)*$/.test(form.id) && form.id.length <= 44
+  const denom = address(creator) && validId ? "factory/" + creator + "/" + form.id : ""
+  const decimals = Number(form.decimals)
+  const parts = form.amount.trim().split(".")
+  const fraction = parts[1] || ""
+  const amount = /^\d+(\.\d+)?$/.test(form.amount.trim()) && fraction.length <= decimals ? (parts[0] + fraction.padEnd(decimals, "0")).replace(/^0+/, "") : ""
+  const name = form.name.trim()
+  const symbol = form.symbol.trim()
+  const validLabel = text => /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/.test(text)
+  const [lookupInput, setLookupInput] = useState("")
+  const lookupDenom = mode === "cli" && lookupInput.trim() ? lookupInput.trim() : denom
+  const lookupCreator = lookupDenom.split("/")[1] || ""
+  const validLookup = /^factory\/inj1[a-z0-9]+\/[a-zA-Z0-9.]+(\/[a-zA-Z0-9.]+)*$/.test(lookupDenom) && address(lookupCreator)
+  const lookupRecipient = mode === "cli" ? form.recipient.trim() || lookupCreator : recipient
+  const query = encodeURIComponent(lookupDenom)
+  const endpoints = {
+    metadata: lcd + "/cosmos/bank/v1beta1/denoms_metadata_by_query_string?denom=" + query,
+    balance: lcd + "/cosmos/bank/v1beta1/balances/" + lookupRecipient + "/by_denom?denom=" + query,
+    pair: lcd + "/injective/erc20/v1beta1/token_pair_by_denom?bank_denom=" + query
+  }
+  const read = (key, label, field) => (
+    <div>
+      {mode === "cli" && <label className="block text-sm font-semibold">TokenFactory denom for lookups, minting and pairing
+        <input className={input} placeholder={denom || "factory/inj1…/subdenom"} value={lookupInput} onChange={e => setLookupInput(e.target.value)} spellCheck={false} />
+      </label>}
+      <TestnetRead mode={mode} disabled={!validLookup || (key === "balance" && !address(lookupRecipient))} key={endpoints[key]} url={endpoints[key]} label={label} field={field} />
+    </div>
+  )
+  const input = "mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+  const box = (key, label, hint, limit) => (
+    <label className="block text-sm font-semibold">{label}
+      <input className={input} autoComplete="off" spellCheck={false} maxLength={limit} placeholder={hint} value={form[key]} onChange={e => update(key, e.target.value)} />
+    </label>
+  )
+  const action = (kind, msg, args, title, summary) => (
+    <TokenAction key={JSON.stringify([kind, msg, wallet?.hex, mode])} mode={mode} wallet={wallet} connect={connect} connecting={waiting} connectionError={walletError} checkWallet={checkWallet} chain={chain} lcd={lcd} node={node} evmChain={evmChain} creator={msg.sender} kind={kind} msg={msg} args={args} title={title} summary={summary} />
+  )
+  const cliCreator = validLookup ? lookupCreator : address(creator) ? creator : "${CREATOR:?Set CREATOR}"
+  const cliDenom = validLookup ? lookupDenom : "${DENOM:?Set DENOM}"
+  const mintCommand = 'injectived tx tokenfactory mint "${AMOUNT:?Set AMOUNT in base units}' + cliDenom + '" "${RECIPIENT:-' + cliCreator + '}" --from="' + cliCreator + '" --chain-id=' + chain + ' --node=' + node + ' --gas=1000000 --generate-only'
+  const createMsg = {"@type":"/injective.tokenfactory.v1beta1.MsgCreateDenom", sender:creator, subdenom:form.id, name, symbol, decimals, allow_admin_burn:form.burn}
+  const mintMsg = {"@type":"/injective.tokenfactory.v1beta1.MsgMint", sender:creator, amount:{denom, amount}, receiver:recipient}
+  const pairDenom = mode === "cli" ? cliDenom : denom
+  const pairSender = mode === "cli" ? (validLookup ? lookupCreator : "") : creator
+  const pairMsg = {"@type":"/injective.erc20.v1beta1.MsgCreateTokenPair", sender:pairSender, token_pair:{bank_denom:pairDenom, erc20_address:""}}
+  const section = "scroll-mt-28"
+  return (
+    <div>
+      <h2 className={section} id="choose-token-settings">Choose token settings</h2>
+      <p>Replace the sample values with yours. Read the <a href="/developers-defi/token-launch#settings-fixed-at-creation">permanent settings</a> before creating a denom.</p>
+      <div role="group" aria-label="Tutorial mode" className="my-4 grid gap-3 sm:grid-cols-2">
+        {[["cli", "injectived CLI"], ["wallet", "JavaScript with MetaMask"]].map(([key, label]) => (
+          <button type="button" key={key} disabled={waiting} aria-pressed={mode === key}
+            className="rounded-lg border px-4 py-3 text-sm font-semibold disabled:opacity-60"
+            style={mode === key
+              ? {backgroundColor:"#1746a2", color:"#ffffff", borderColor:"#1746a2"}
+              : {backgroundColor:"transparent", color:"inherit", borderColor:"#8994a5"}}
+            onClick={() => {
+              if (mode === key) return
+              if (wallet) update("creator", wallet.address)
+              disconnect()
+              setMode(key)
+            }}>{label}</button>
+        ))}
+      </div>
+      {mode === "cli" ? <p>Use <a href="/developers/injectived/install">injectived</a> to run the commands locally. The <code>--generate-only</code> flag creates a preview without sending a transaction.</p> : <p>Connect a test account that has already sent a native testnet transaction. Review and sign in MetaMask, select <strong>Submit to testnet</strong>, then wait for <strong>Confirmed</strong>. The JavaScript examples use <code>@injectivelabs/sdk-ts</code> to prepare unsigned EIP-712 data.</p>}
+      {mode === "wallet" && <div className="mb-3 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={waiting} style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" onClick={wallet ? disconnect : connect}>{wallet ? "Disconnect MetaMask" : waiting ? "Open MetaMask to continue…" : "Connect MetaMask"}</button>
+        <a className="text-sm" href="/testnet/public-endpoints" target="_blank" rel="noopener noreferrer">Testnet network settings</a>
+      </div>}
+      {mode === "wallet" && !wallet && <div role="alert">{walletError}</div>}
+      <fieldset disabled={waiting}>
+      {wallet ? <div className="break-all text-sm"><strong>Connected to Injective testnet (1439)</strong><p><a href="#create-the-denom">Continue to create the denom</a></p><p>{wallet.hex}</p><p>{creator}</p></div> :
+        <div>
+          {box("creator", "Creator’s public Injective address", "inj1…", 42)}
+          <AddressPopup initial={form.creator} fieldName="creator" format="inj" onUse={value => update("creator",value)} />
+        </div>}
+      {creator && !address(creator) && <p role="alert">Check the format of your public inj1 address.</p>}
+      <div className="my-4 grid gap-4 sm:grid-cols-2">
+        {box("name", "Token name", "ACME", 64)}
+        {box("symbol", "Symbol", "ACME", 64)}
+        {box("id", "Subdenom", "acme", 44)}
+        <label className="block text-sm font-semibold">Decimals
+          <select className={input} value={form.decimals} onChange={e => update("decimals", e.target.value)}>
+            {Array.from({length: 25}, (_, n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      </div>
+      {!validId && <p role="alert">Use letters, digits or periods. Separate nested names with a single slash.</p>}
+      {(!validLabel(name) || !validLabel(symbol)) && <p role="alert">For this CLI preview, start each label with a letter or digit. Use letters, digits, spaces, periods, underscores or hyphens.</p>}
+      <label className="flex items-center gap-3 font-semibold">
+        <input type="checkbox" className="h-5 w-5" checked={form.burn} onChange={e => update("burn", e.target.checked)} />
+        Allow the admin to burn tokens from other accounts
+      </label>
+      <p>If you leave this off, you cannot enable it later.</p>
+      </fieldset>
+      <h2 className={section} id="create-the-denom">Create the denom</h2>
+      <p>Check your denom and fees. The chain deducts the creation fee separately from gas.</p>
+      {validId && validLabel(name) && validLabel(symbol) && (!creator || address(creator)) && action("create", createMsg,
+        'tokenfactory create-denom ' + form.id + ' "' + name + '" "' + symbol + '" ' + decimals + (form.burn ? " --allow-admin-burn" : ""),
+        "Create " + name + " (" + symbol + ")", (denom || "factory/$CREATOR/" + form.id) + " with " + decimals + " decimals. Admin burn " + (form.burn ? "enabled." : "disabled."))}
+      <h2 className={section} id="verify-metadata">Verify metadata</h2>
+      <p>Already submitted? Select <strong>Read bank metadata</strong> to check whether the denom exists before retrying.</p>
+      <p>After creation, compare the returned base denom, name, symbol and decimals with your settings. If they differ, check the <a href="/developers/assets/token-metadata">metadata instructions</a> before minting.</p>
+      {read("metadata", "Read bank metadata", "metadata")}
+      <h2 className={section} id="mint-and-check-the-balance">Mint and check the balance</h2>
+      {mode === "cli" ? <div>
+        <p>Set <code>AMOUNT</code> in base units. Set <code>RECIPIENT</code> only if it differs from the creator.</p>
+        <TokenCode mode="cli" cli={mintCommand} />
+      </div> : <div>
+      <p>Enter an amount in display units. Leave the recipient blank to mint to the creator.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {box("amount", "Amount in tokens", "Enter an amount", 64)}
+        {box("recipient", "Recipient (optional)", "Creator’s address", 42)}
+      </div>
+      <AddressPopup initial={form.recipient} fieldName="recipient" format="inj" onUse={value => update("recipient",value)} />
+      {form.amount && !amount && <p role="alert">Enter a positive amount with up to {decimals} decimal places. Use a period for fractions.</p>}
+      {amount && <p className="break-all" role="status">Base units to mint <strong>{amount}</strong></p>}
+      {form.recipient && !address(recipient) && <p role="alert">Check the recipient’s public inj1 address.</p>}
+      {denom && amount && address(recipient) && action("mint", mintMsg, "tokenfactory mint " + amount + denom + " " + recipient, "Mint tokens", amount + " base units of " + denom + " to " + recipient)}
+      </div>}
+      <p>Check the recipient’s balance before and after minting. The difference should match the base units above.</p>
+      {mode === "cli" && box("recipient", "Balance lookup address (optional)", "Denom creator", 42)}
+      {read("balance", "Check recipient balance", "balance")}
+      <h2 className={section} id="check-the-erc-20-pair">Check the ERC-20 pair</h2>
+      <p>Look up your denom to see whether it already has an ERC-20 address under the <a href="/developers-evm/multivm-token-standard">MultiVM Token Standard (MTS)</a>. If it does, use that address and skip the next step. If the lookup fails, retry before creating a pair.</p>
+      {read("pair", "Look up pair", "token_pair")}
+      <h2 className={section} id="prepare-a-new-pair">Prepare a new pair (optional)</h2>
+      <aside role="note" className="my-4 rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
+        <strong>Why create an ERC-20 pair?</strong>
+        <p>Create a pair if you want people to use your token in MetaMask or a Solidity app on Injective EVM. The ERC-20 address and native denom share one balance. If you only need native Injective apps, you can skip this step.</p>
+      </aside>
+      <p>Confirm there is no pair, supply is positive and your account is the denom admin. Check the fee and review <a href="/developers-defi/token-launch#evm-access">pairing permissions</a>.</p>
+      {mode === "cli" && <p>Enter the full denom above or set <code>DENOM</code> and <code>CREATOR</code> in your shell. If the admin has changed, update <code>--from</code> to the current admin.</p>}
+      {(mode === "cli" || denom) && action("pair", pairMsg, "erc20 create-token-pair " + pairDenom, "Create ERC-20 pair", "Register the default ERC-20 contract for " + pairDenom)}
+      <p>After registration, look up the pair again. Save the network, bank denom and ERC-20 address together.</p>
+    </div>
+  )
+}
+
+<TokenWorkshop />
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="The endpoint does not load">
+    Select **Open endpoint** to read the response directly. If the browser blocks the request or the response format changes, check the [testnet endpoints](/testnet/public-endpoints) and [REST API definitions](https://testnet.sentry.lcd.injective.network/swagger/).
+  </Accordion>
+  <Accordion title="My transaction preview did not change the balance">
+    Copied examples only prepare unsigned data. Verify that your transaction was submitted on `injective-888` and confirmed in the [testnet explorer](https://testnet.explorer.injective.network/). Check the recipient and denom before retrying.
+  </Accordion>
+</AccordionGroup>
+
+## Learn more
+
+- [One Token, One Balance](https://blog.injective.dev/one-token-one-balance-creating-and-bridging-under-injectives-multivm-token-standard/) explains all four MultiVM token origins.
+- [Native first example in inj-examples](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/layerzero-oft) uses TokenFactory and a paired ERC-20 in Path A. The tutorial here ends before LayerZero setup.
+- [TypeScript SDK examples for TokenFactory](/developers-native/examples/token-factory) cover creation, minting, metadata and burning.

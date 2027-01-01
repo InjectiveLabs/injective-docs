@@ -1,0 +1,132 @@
+---
+title: Create an ERC-20 on Injective EVM
+sidebarTitle: ERC-20 on Injective EVM
+description: Choose a BankERC20 template, check the testnet creation fee and prepare a deployment with Foundry.
+updatedAt: "2026-12-31"
+---
+
+import { AddressPopup, AddressConverter, convertAddress } from "/snippets/address-converter.jsx"
+
+Use Solidity to issue a token that works in both EVM and native Injective apps. To start with a native denom instead, [use TokenFactory](/tutorials/token-factory).
+
+1. [Prepare your project](#prepare-your-project)
+2. [Choose your contract](#choose-your-contract)
+3. [Preview deployment](#preview-deployment)
+4. [Verify both views](#verify-both-views)
+
+## Prepare your project
+
+Install [Foundry](https://getfoundry.sh/), get [test INJ](https://chain.injective.network/testnet) and build the [Solidity templates](https://github.com/InjectiveLabs/solidity-contracts/tree/master/src). Confirm that the RPC returns **1439** before continuing.
+
+```bash
+git clone --recurse-submodules https://github.com/InjectiveLabs/solidity-contracts.git
+cd solidity-contracts
+forge build
+export EVM_RPC="https://k8s.testnet.json-rpc.injective.network"
+cast chain-id --rpc-url "$EVM_RPC"
+```
+
+## Choose your contract
+
+Both templates use the [MultiVM Token Standard](/developers-evm/multivm-token-standard). The first mint creates a bank denom. The contract pays the creation fee from its INJ balance, so the preview funds it with the current fee. The deployer also needs test INJ for gas.
+
+export const EvmWorkshop = () => {
+  const endpoint = "https://testnet.sentry.lcd.injective.network/injective/erc20/v1beta1/params"
+  const [form, setForm] = useState({type:"FixedSupplyBankERC20", account:"", name:"ACME", symbol:"ACME", decimals:"6", amount:"", contract:""})
+  const [fee, setFee] = useState("")
+  const [status, setStatus] = useState("")
+  const [busy, setBusy] = useState(false)
+  const update = (key, value) => setForm(prev => ({...prev, [key]: value}))
+  const fixed = form.type === "FixedSupplyBankERC20"
+  const address = text => /^0x[0-9a-fA-F]{40}$/.test(text) && !/^0x0{40}$/.test(text)
+  const label = text => /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/.test(text)
+  const [whole, fraction = ""] = form.amount.split(".")
+  const precision = Number(form.decimals)
+  const units = /^\d+(\.\d+)?$/.test(form.amount) && fraction.length <= precision ? (whole + fraction.padEnd(precision, "0")).replace(/^0+/, "") : ""
+  const amountOK = Boolean(units) && BigInt(units) < BigInt(2) ** BigInt(256)
+  const accountOK = address(form.account)
+  const labelsOK = label(form.name) && label(form.symbol)
+  const load = async () => {
+    setBusy(true)
+    setFee("")
+    setStatus("")
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10000)
+    try {
+      const response = await fetch(endpoint, {signal:controller.signal, cache:"no-store", credentials:"omit"})
+      if (!response.ok) throw new Error()
+      const coin = (await response.json())?.params?.denom_creation_fee
+      if (coin?.denom !== "inj" || typeof coin.amount !== "string" || !/^\d+$/.test(coin.amount)) throw new Error()
+      setFee(coin.amount)
+    } catch {
+      setStatus("Fee unavailable. Check the endpoint and retry.")
+    } finally {
+      clearTimeout(timer)
+      setBusy(false)
+    }
+  }
+  const sender = accountOK ? form.account : "$DEPLOYER"
+  const args = '"' + form.name + '" "' + form.symbol + '" ' + precision
+  const constructorArgs = fixed ? args + " " + (amountOK ? units : "$INITIAL_BASE_UNITS") : sender + " " + args
+  const command = "forge create src/" + form.type + ".sol:" + form.type + ' --rpc-url "$EVM_RPC" --chain 1439 --from ' + sender + " --unlocked --value " + (fee || "$CREATION_FEE") + " --constructor-args " + constructorArgs
+  const style = "mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+  const box = (key, title, hint, size) => (
+    <label className="block text-sm font-semibold">{title}
+      <input className={style} placeholder={hint} autoComplete="off" spellCheck={false} maxLength={size} value={form[key]} onChange={e => update(key, e.target.value)} />
+    </label>
+  )
+  return (
+    <div>
+      <label className="block font-semibold">Supply model
+        <select className={style} value={form.type} onChange={e => update("type",e.target.value)}>
+          <option value="FixedSupplyBankERC20">Fixed supply</option>
+          <option value="MintBurnBankERC20">Owner can mint more</option>
+        </select>
+      </label>
+      <p>{fixed ? "FixedSupplyBankERC20 mints the entire initial supply to the deployer during deployment." : "MintBurnBankERC20 makes the deployer the initial owner in this example. The owner issues tokens in a separate mint after deployment."}</p>
+      {box("account","Deployer’s public EVM address","0x…",42)}
+      <AddressPopup initial={form.account} fieldName="deployer" format="hex" onUse={value => update("account",value)} />
+      {form.account && !accountOK && <p role="alert">Use a nonzero 20-byte address starting with 0x.</p>}
+      <div className="my-4 grid gap-4 sm:grid-cols-2">
+        {box("name","Token name","ACME",64)}
+        {box("symbol","Symbol","ACME",64)}
+        <label className="block text-sm font-semibold">Decimals
+          <select className={style} value={form.decimals} onChange={e => update("decimals", e.target.value)}>
+            {Array.from({length:19}, (_,n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        {box("amount",fixed ? "Fixed supply in tokens" : "First mint in tokens","Enter an amount",64)}
+      </div>
+      {!labelsOK && <p role="alert">For this preview, start with a letter or digit and use letters, digits, spaces, periods, underscores or hyphens.</p>}
+      {form.amount && !amountOK && <p role="alert">Use a positive amount that fits in uint256 and the selected precision.</p>}
+      {amountOK && <p className="break-all">Base units <strong>{units}</strong></p>}
+      <h2 id="preview-deployment" className="scroll-mt-28">Preview deployment</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-4 py-2 font-semibold disabled:opacity-60" disabled={busy} onClick={load}>{busy ? "Checking…" : "Fetch testnet fee"}</button>
+        <a href={endpoint} target="_blank" rel="noopener noreferrer">Open fee endpoint</a>
+      </div>
+      <p role="status">{fee ? "Constructor value in base inj units: " + fee : status}</p>
+      <p>The preview uses the fee as <code>--value</code>. Replace any remaining placeholders using the form. Run the preview from the project directory. It omits <code>--broadcast</code> for a dry run.</p>
+      {labelsOK && <pre className="whitespace-pre-wrap break-all"><code>{command}</code></pre>}
+      <p>Review the result in your local testnet deployment workflow. After deployment, paste the public contract address below.</p>
+      {box("contract","Deployed contract address","0x…",42)}
+      {form.contract && !address(form.contract) && <p role="alert">Check the contract address.</p>}
+      {!fixed && <div>
+        <h3>Prepare the first mint</h3>
+        <p>Use the deployed contract as the transaction destination. The command below encodes the owner’s mint to their own account. Submit the calldata through your testnet wallet and wait for confirmation.</p>
+        {amountOK && accountOK && address(form.contract) && <pre className="whitespace-pre-wrap break-all"><code>{'cast calldata "mint(address,uint256)" ' + form.account + " " + units}</code></pre>}
+      </div>}
+      <h2 id="verify-both-views" className="scroll-mt-28">Verify both views</h2>
+      <p>After the first mint, compare the ERC-20 total supply with the bank supply in base units. The bank denom uses the checksummed contract address. No pair registration is required.</p>
+      {address(form.contract) && <pre className="whitespace-pre-wrap break-all"><code>{'TOKEN=$(cast to-check-sum-address ' + form.contract + ')\ncast call "$TOKEN" "totalSupply()(uint256)" --rpc-url "$EVM_RPC"\ncurl -fsSG "https://testnet.sentry.lcd.injective.network/cosmos/bank/v1beta1/supply/by_denom" --data-urlencode "denom=erc20:$TOKEN"'}</code></pre>}
+    </div>
+  )
+}
+
+<EvmWorkshop />
+
+## Learn more
+
+- [One Token, One Balance](https://blog.injective.dev/one-token-one-balance-creating-and-bridging-under-injectives-multivm-token-standard/) covers the EVM deployment in Path D.
+- [The Solidity example in inj-examples](https://github.com/InjectiveLabs/inj-examples/tree/main/tutorials/n-days-of-injective/day04) uses a custom fixed supply contract with 18 decimals.
+- [Testnet endpoints](/testnet/public-endpoints) lists the native REST and EVM RPC services.

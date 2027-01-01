@@ -1,6 +1,6 @@
 ---
 title: Overview
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
 <a id="chain-upgrades" />
@@ -8,7 +8,7 @@ updatedAt: "2026-11-18"
 Injective coordinates software upgrades at the block height set by an approved governance proposal. Nodes halt at the activation height. Operators restart with the release specified for that upgrade so their nodes can continue validating and following the chain. Check the [operator portal](https://chain.injective.network/upgrades) for the upgrade schedule and the [Validator Troubleshooting Guide](/infra/coordinated-upgrades) for recovery procedures.
 
 <Warning>
-**Mainnet upgrade preparation for v1.21.1.** The [latest release upgrade guide](/infra/validator-mainnet/canonical-chain-upgrade-v1.21.1) contains the published mainnet binary and verification details. Confirm the enacted proposal, halt height, and coordination announcement on the [operator portal](https://chain.injective.network/upgrades) before upgrading.
+Confirm the enacted proposal, halt height, and coordination announcement on the [operator portal](https://chain.injective.network/upgrades) before upgrading.
 </Warning>
 
 <Columns cols={2}>
@@ -19,6 +19,9 @@ Injective coordinates software upgrades at the block height set by an approved g
     cta="Operator Portal"
     icon="arrow-up">
     Track active and upcoming network upgrades, governance proposals, and activation timelines
+  </Card>
+  <Card title="Docker Images" href="https://hub.docker.com/r/injectivelabs/injective-core/tags" icon="docker">
+    Find the exact Injective Core image tag for your planned upgrade.
   </Card>
   <Card
     title="Release Binaries"
@@ -38,12 +41,14 @@ If you are not already a member of the verified validator channels, reach out to
 
 ### Node Upgrade Directions
 
-To summarize, follow these steps to upgrade your node:
+For a Docker node, keep the same host data directory, user, network settings and port mappings throughout the upgrade.
 
-1. Sync your node to the block height predetermined by the upgrade governance proposal.
-2. The node will automatically panic/stop at the predetermined upgrade height.
-3. Remove the old binaries and install the new release binaries.
-4. Restart the node.
+1. Confirm the approved height and target version. Pull the matching [Docker image](https://hub.docker.com/r/injectivelabs/injective-core/tags) in advance. Check it with `docker run --rm "$INJ_IMAGE" injectived version` after setting `INJ_IMAGE` to the full image name and tag.
+2. Wait for the coordinated halt. Verify that the old process has stopped and cannot restart. Record its mounts with `docker inspect "$NODE_NAME" --format '{{json .Mounts}}'`.
+3. Preserve the mounted data and validator signing state. Retire the stopped container before reusing its name. Recreate it with the new image using the startup instructions for [mainnet](/infra/run-node#start-and-verify-the-node) or [testnet](/infra/join-a-network#start-and-verify-the-node). Skip initialization and genesis installation.
+4. Check the running version, chain ID, sync status and block height. Never start a second instance with the same validator key.
+
+For host installations, follow the binary replacement steps in the applicable upgrade guide.
 
 <Note>
 If the upgrade fails or a sentry node becomes corrupted, see the [Snapshots page](https://chain.injective.network/snapshots) for options to resync your node from a fresh snapshot.

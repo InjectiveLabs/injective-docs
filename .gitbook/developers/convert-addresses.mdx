@@ -1,13 +1,17 @@
 ---
 title: Convert addresses
-updatedAt: "2025-12-27"
+updatedAt: "2026-12-31"
 ---
 
-Within this document, we'll outline some examples on how to convert addresses between different formats and derivation paths.
+<a id="convert-hex--bech32-address"></a>
 
-### Convert Hex ↔ Bech32 address
+Paste a public Injective or EVM address to see the [same account](../defi/wallet) in the other format. Conversion happens in your browser. Never enter a private key or recovery phrase.
 
-As we've mentioned in the [wallet](../defi/wallet) section, Injective addresses are compatible with Ethereum addresses. You can convert between the two formats easily.
+import { convertAddress, AddressConverter } from "/snippets/address-converter.jsx"
+
+<AddressConverter />
+
+The converter checks the Injective Bech32 checksum. It reads EVM addresses as 20 bytes and returns lowercase hex. It does not check EIP-55 capitalization.
 
 ### Using TypeScript
 

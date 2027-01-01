@@ -1,8 +1,12 @@
 ---
 title: Run a Testnet Node
 description: Set up and sync an Injective node on the public testnet.
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
+import TestnetGenesis from '/snippets/testnet-genesis.mdx';
+import NodeStart from '/snippets/node-start.mdx';
 
 <a id="testnet" />
 
@@ -26,84 +30,62 @@ to ensure high uptime.
 |    Storage 2TB NVMe   |    Storage 2TB NVMe   |
 |     Network 1Gbps+    |     Network 1Gbps+    |
 
-## Install `injectived` and `peggo`
+## Run injectived with Docker
 
-Check the running version on the [Testnet Chain Portal](https://chain.injective.network/testnet). Download the matching `-beta` release from [Injective Foundation Releases](https://github.com/InjectiveFoundation/injective-core/releases), then follow [Install injectived](/developers/injectived/install) to verify and install it. The latest Testnet release is `v1.21.0-beta.2`. Validator operators also install `peggo` from that archive.
+Use Docker, Bash or Zsh, `curl`, `jq` and `sha256sum` on Linux. Check the active testnet version on the [Chain Portal](https://chain.injective.network/testnet) and enter the matching [Docker tag](https://hub.docker.com/r/injectivelabs/injective-core/tags) below. Include the full suffix if present. Keep the same terminal open. If you reconnect, repeat the environment and helper setup with the same image and directory. Skip initialization for an existing node.
 
-## Initialize a New Injective Chain Node
-
-Before running Injective node, we need to initialize the chain as well as the node's genesis file:
-
-```bash
-# The argument <moniker> is the custom username of your node, it should be human-readable.
-export MONIKER=<moniker>
-# Injective Testnet has a chain-id of "injective-888"
-injectived init $MONIKER --chain-id injective-888
-```
-
-Running the `init` command will create `injectived` default configuration files at `~/.injectived`.
-
-## Prepare Configuration to Join Testnet
-
-You should now update the default configuration with the Testnet's genesis file and application config file,
-as well as configure your persistent peers with seed nodes.
+<Warning>
+  Start with a fresh data directory for a new node. If you already operate a validator, follow the [recovery guide](/infra/coordinated-upgrades) to preserve signing state. Never run two nodes with the same validator key.
+</Warning>
 
 ```bash
-git clone https://github.com/InjectiveLabs/testnet.git
-
-# copy genesis file to config directory
-aws s3 cp --no-sign-request s3://injective-snapshots/testnet/genesis.json .
-mv genesis.json ~/.injectived/config/
-
-# copy config file to config directory
-cp testnet/corfu/70001/app.toml  ~/.injectived/config/app.toml
-cp testnet/corfu/70001/config.toml ~/.injectived/config/config.toml
+export NODE_NAME=injective-testnet
+export INJ_HOME="$HOME/.injectived-testnet"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
 ```
 
-You can also run verify the checksum of the genesis checksum - a4abe4e1f5511d4c2f821c1c05ecb44b493eec185c0eec13b1dcd03d36e1a779
+<NodeDocker />
+
+Confirm that the pull succeeded and `injectived version` matches the selected release before continuing. The helper mounts the host directory `$INJ_HOME` at `/node` inside each container. Edit files on the host.
+
+## Initialize the testnet node
+
+Choose a name for your node. Run this once for a new node.
 
 ```bash
-sha256sum ~/.injectived/config/genesis.json
+injectived init my-testnet-node --chain-id injective-888
 ```
 
-## Configure `systemd` Service for `injectived`
+Keep the generated `app.toml` and `config.toml` under `$INJ_HOME/config`. Replace the generated genesis with the public testnet genesis.
 
-Edit the config at `/etc/systemd/system/injectived.service`:
+<TestnetGenesis />
+
+Stop if the checksum or chain ID check fails. Confirm the current genesis with the network operators before proceeding.
+
+## Configure peers and sync
+
+1. Open the [testnet Chain Registry entry](https://github.com/cosmos/chain-registry/blob/master/testnets/injectivetestnet/chain.json) and confirm `chain_id` is `injective-888`.
+2. In the existing `[p2p]` section of `$INJ_HOME/config/config.toml`, set `seeds` from `peers.seeds` or `persistent_peers` from `peers.persistent_peers`. Format each entry as `id@host:port` and separate multiple entries with commas.
+3. Review application settings in `$INJ_HOME/config/app.toml`. To sync from a [testnet snapshot](https://polkachu.com/testnets/injective/snapshots), check its network and database backend, then restore it under `$INJ_HOME` before startup. Snapshot instructions may assume the mainnet home directory.
+
+## Start and verify the node
+
+Start the node once the configuration and any snapshot are in place. This publishes P2P on port `26656` and restricts the host RPC port to loopback. Use separate hosts or different host ports for multiple nodes.
+
+<NodeStart />
+
+Once the RPC server is ready, repeat the status request. Expect `injective-888`, an increasing block height and eventually `catching_up: false`.
+
+For CLI queries against the running node, execute the command in its container so `localhost` reaches that node.
 
 ```bash
-[Unit]
-  Description=injectived
-
-[Service]
-  WorkingDirectory=/usr/bin
-  ExecStart=/bin/bash -c '/usr/bin/injectived --log-level=error start'
-  Type=simple
-  Restart=always
-  RestartSec=5
-  User=root
-
-[Install]
-  WantedBy=multi-user.target
+docker exec "$NODE_NAME" injectived status --home /node --node tcp://127.0.0.1:26657
 ```
 
-Starting and restarting the systemd service
+Use `docker logs -f "$NODE_NAME"` to follow logs. To stop and resume the same container, use `docker stop -t 120 "$NODE_NAME"` and `docker start "$NODE_NAME"`. The mounted data persists. Starting an existing container reuses the original image. See [Upgrade Your Node](/infra/upgrade-node) when changing versions.
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart injectived
-sudo systemctl status injectived
-
-# enable start on system boot
-sudo systemctl enable injectived
-
-# To check Logs
-journalctl -u injectived -f
-```
-
-## Sync with the network
-
-Refer to the [Polkachu Injective Testnet Node Snapshot](https://polkachu.com/testnets/injective/snapshots)
-to download a snapshot and sync with the network.
+For validator setup, see [Testnet Validators](/infra/validator-testnet/index) and [Testnet Peggo](/infra/validator-testnet/peggo).
 
 **Support**
 

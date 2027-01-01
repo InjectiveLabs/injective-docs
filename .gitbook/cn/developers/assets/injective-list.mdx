@@ -1,32 +1,24 @@
 ---
-title: Injective List
-updatedAt: "2026-02-13"
+title: 代币 API
+updatedAt: "2026-12-15"
 ---
 
-我们已将链上 denom 代币元数据移至 [injective-list](https://github.com/InjectiveLabs/injective-lists) 仓库。该仓库将聚合来自多个来源的数据并生成全面的代币元数据主列表。
+通过 [BFF 代币 API](https://bff-api.injective.network/api/v1/tokens) 获取名称、符号和徽标等展示元数据。列表采用分页，并通过 `network` 选择与链上查询相同的网络。
 
-以下是如何将 injective-list 与 TokenFactoryStatic 类集成的示例：
-
-1. 从 GitHub 下载 [Injective list JSON 文件](https://github.com/InjectiveLabs/injective-lists?tab=readme-ov-file#-usage)
-
-2. 使用 `sdk-ts` 包中的 `TokenFactoryStatic` 类
-
-```ts
-import { TokenFactoryStatic } from "@injectivelabs/sdk-ts/service";
-import { TokenType, TokenStatic } from "@injectivelabs/sdk-ts/types";
-import { tokens } from "../data/tokens.json"; // 从步骤 1 下载的 json 文件
-
-export const tokenFactoryStatic = new TokenFactoryStatic(
-  tokens as TokenStatic[]
-);
-
-// 实例化后，我们可以在 dApp 中开始使用它
-const denom = "peggy0x...";
-const token = tokenFactoryStatic.toToken(denom);
-
-console.log(token);
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens?network=mainnet&page=1&limit=100' \
+  | jq '{pagination, tokens: .data}'
 ```
 
-使用 `TokenFactoryStatic` 时需要考虑一些边缘情况：
+如果已知 Bank 或市场 denom，请按完整 denom 精确查询。响应中的每条记录包含 `denom` 和 `token`。如果 `token` 为 null，表示 API 没有匹配的记录。
 
-- 如果你尝试查询[代币列表](https://github.com/InjectiveLabs/injective-lists)中不存在的 denom 的代币元数据，`TokenFactoryStatic` 将返回 undefined。如果是这样，你应该按照我们的[贡献指南](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md)在包中添加代币元数据信息。
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens/lookup' \
+  -H 'Content-Type: application/json' \
+  --data '{"network":"mainnet","denoms":["inj","erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a"]}' \
+  | jq '.data'
+```
+
+查询余额时传入完整的 Bank `denom`。现货市场传入 `base_denom` 和 `quote_denom`，衍生品市场传入 `quote_denom`。资产标识以链上 denom 和代币对为准，展示数据按完整 denom 匹配。
+
+代币 API 读取已索引的元数据。新增或更新链上元数据，请遵循[代币管理员或治理流程](/cn/developers/assets/token-metadata)。

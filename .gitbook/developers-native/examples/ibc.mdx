@@ -1,51 +1,59 @@
 ---
-title: IBC
-updatedAt: "2025-11-28"
+title: IBC transfers
+description: Find an IBC route, verify a token denom, troubleshoot pending transfers and build an ICS-20 transfer from Injective.
+updatedAt: "2026-12-31"
 ---
 
-## Messages
+Inter-Blockchain Communication (IBC) lets chains exchange messages. For token transfers, the ICS-20 application uses a channel between two chains. A relayer delivers the packet and returns the acknowledgement.
+
+## Find a route
+
+| Resource | What to check |
+| --- | --- |
+| [Injective Bridge](https://bridge.injective.network/) | Select a deposit or withdrawal and check the network, token and recipient. |
+| [Skip Go](https://go.skip.build/) | Compare direct transfers, multi-hop routes and swaps. Check the output token and every hop. |
+| [Map of Zones](https://www.mapofzones.com/) | Explore the IBC ecosystem and recent activity between chains. |
+| [IBC Classic](https://ibcprotocol.dev/how-ibc-classic-works) | Learn how channels, light clients and relayers work together. |
+| [More bridges and swaps](/developers-defi/bridge-deploy#choose-a-route) | Compare alternatives if a provider has no route for your transfer. |
+
+Before sending, check the **source channel** and the **destination denom**. Each end of a channel has its own ID. Two tokens with the same symbol can have different denom traces if they took different paths.
+
+Use the [Injective token list](https://github.com/InjectiveLabs/injective-lists/blob/master/src/data/tokens/ibc.ts) as a starting point. [Query the denom trace](/developers-native/query-chain/ibc) on the correct network and confirm the receiving app accepts that asset. For Solidity, see the [IBC precompile](/developers-evm/ibc-precompile).
+
+## Troubleshoot a pending transfer
+
+<Warning>
+  Check the original packet before sending again. A successful source transaction only confirms the first step.
+</Warning>
+
+1. **Find the packet.** Open the source transaction in a chain explorer. Save its hash, the source and destination chain IDs, and the `packet_src_port`, `packet_src_channel` and `packet_sequence` from the `send_packet` event.
+2. **Check delivery.** Look for the matching `recv_packet` on the destination and `acknowledge_packet` on the source. For a routed swap, use the provider’s transaction history to identify the last completed hop.
+3. **Check the affected channel.** Compare recent transfers on that channel in the same direction. A quiet channel alone does not prove that a relayer stopped.
+
+| What you find | What to do |
+| --- | --- |
+| The destination received the packet but the acknowledgement is missing | Check the recipient’s balance and the acknowledgement result. Ask the provider or a relayer to relay the acknowledgement. |
+| No receipt and the packet is still valid | Ask the provider or a relayer covering that channel to check the packet. [Another relayer](https://ibcprotocol.dev/blog/12-ibc-myths) can relay it if the channel and clients are healthy. |
+| No receipt and the destination has passed the timeout | Ask a relayer to submit a timeout proof on the source chain. For a direct ICS-20 transfer, verify the refund there after timeout processing. Elapsed time alone does not trigger a refund. |
+| The channel is closed, a client has expired or the route is no longer maintained | Stop using the path for new transfers. Share the packet details with the provider and both chains’ support teams. Ask about recovery for the original packet and an active path for future transfers. |
+
+For protocol details, see [packet timeouts](https://ibcprotocol.dev/docs/ibc/spec/core/ics-004-channel-and-packet-semantics/README) and [ICS-20 refunds](https://ibcprotocol.dev/docs/ibc/spec/app/ics-020-fungible-token-transfer/README).
 
 ## MsgTransfer
 
-This message is used to send coins from the sender's Bank module on Injective to the receiver's Bank module on another Cosmos chain through IBC, which is Cosmos's Inter-Blockchain Communication Protocol.
-Note that Injective only supports mainnet transfers across IBC for most networks.
-
-Application to application communication in IBC is conducted over channels, which route between an application module on one chain, and the corresponding application module on another one. More info on IBC channels can be found at https://tutorials.cosmos.network/academy/3-ibc/3-channels.html.
-A list of canonical channel Ids for mainnet transfers to and from Injective can be found in the [Injective Lists repository](https://github.com/InjectiveLabs/injective-lists).
-Also noteworthy is that the application module on each chain has a portId to designate the type of module on each end.
-For example, `transfer` is the portId designating the transfer of ICS-20 tokens between bank modules.
-
-In this example, we will transfer ATOM from Injective to CosmosHub
-
-<Callout type="info">
-  For token metadata (symbols, decimals, channel mappings), please use
-  [Injective Lists](https://github.com/InjectiveLabs/injective-lists) which
-  provides up-to-date token information in JSON format.
-</Callout>
+This TypeScript example transfers ATOM from Injective to Cosmos Hub. It uses the `transfer` port and the Injective end of the channel. Verify the channel and [token units](/developers-defi/denom-and-bank) before using the example.
 
 ```ts
-import { toChainFormat, toBigNumber } from "@injectivelabs/utils";
-import { ChainId, CosmosChainId } from "@injectivelabs/ts-types";
+import { toChainFormat } from "@injectivelabs/utils";
+import { CosmosChainId } from "@injectivelabs/ts-types";
 import { MsgTransfer } from "@injectivelabs/sdk-ts/core/modules";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { Network } from "@injectivelabs/networks";
 import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { makeTimeoutTimestampInNs } from "@injectivelabs/sdk-ts/utils";
-import { ChainRestTendermintApi } from "@injectivelabs/sdk-ts/client/chain";
 
 const injectiveChainId = CosmosChainId["Injective"];
 const destinationChainId = CosmosChainId["Cosmoshub"];
 
-const endpointsForNetwork = getNetworkEndpoints(Network.Mainnet);
-
-/**
- * For IBC transfers, you need:
- * 1. The IBC denom hash for the token on Injective
- * 2. The channel ID for the destination chain
- *
- * You can find this information in the Injective Lists repository:
- * https://github.com/InjectiveLabs/injective-lists
- */
 const injectiveToCosmosHubChannelId = "channel-1";
 
 /**
@@ -66,16 +74,6 @@ const destinationAddress = "cosmos...";
 const port = "transfer";
 const timeoutTimestamp = makeTimeoutTimestampInNs();
 
-/* get the latestBlock from the origin chain */
-const tendermintRestApi = new ChainRestTendermintApi(endpointsForNetwork.rest);
-
-/* Block details from the origin chain */
-const latestBlock = await tendermintRestApi.fetchLatestBlock();
-const latestHeight = latestBlock.header.height;
-const timeoutHeight = toBigNumber(latestHeight).plus(
-  30 // default block timeout height
-);
-
 /* create message in proto format */
 const msg = MsgTransfer.fromJSON({
   port,
@@ -84,10 +82,6 @@ const msg = MsgTransfer.fromJSON({
   receiver: destinationAddress,
   channelId: injectiveToCosmosHubChannelId,
   timeout: timeoutTimestamp,
-  height: {
-    revisionHeight: timeoutHeight.toNumber(),
-    revisionNumber: parseInt(latestBlock.header.version.block, 10),
-  },
   amount,
 });
 

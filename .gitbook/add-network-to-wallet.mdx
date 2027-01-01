@@ -8,6 +8,8 @@ description: >-
 updatedAt: "2026-07-28"
 ---
 
+import { AddressPopup, AddressConverter, convertAddress } from "/snippets/address-converter.jsx"
+
 Add Injective to your browser wallet with a single click, or use the manual
 configuration details below. Injective exposes two interoperable interfaces:
 
@@ -23,6 +25,8 @@ chain IDs but share the same underlying state. See
 </Info>
 
 To switch between an Injective `inj1…` address and its EVM `0x…` representation, see [Convert addresses](/developers/convert-addresses).
+
+<AddressPopup />
 
 ## Injective EVM
 

@@ -1,144 +1,38 @@
 ---
-description: Build on Injective with World-Class Infrastructure
 title: Infrastructure & Tooling
-updatedAt: "2025-10-30"
+description: Find RPC endpoints, explorers, indexers and data feeds for Injective EVM.
+updatedAt: "2026-12-31"
 ---
 
-BlockScoutInjective is supported by a rich ecosystem of industry-leading infrastructure providers. Access reliable RPCs, powerful data indexers, and all the tools you need to build and scale your dApp on the fastest L1 for finance.
+## Connect to Injective
 
-### RPC & Node Providers
+| Task | Resources |
+| --- | --- |
+| Configure a network | [Chain IDs and endpoints](/developers-evm/network-information), [EVM Gateway](/developers-evm/evm-gateway) |
+| Test a contract | [Local development](/developers-evm/local-development), [testnet and faucet](/testnet), [Injective CLI](/developers/injectived/install) |
+| Connect a wallet | [MetaMask](/developers-evm/dapps/connect-with-metamask), [Keplr API](https://docs.keplr.app/api/intro) |
+| Identify a token | [Search mainnet tokens](/developers-evm/network-information#find-a-mainnet-token), [compare bridge options](/developers-defi/bridge-deploy) |
+| Check availability | [Network status](https://status.injective.network), [chain upgrades](https://chain.injective.network/upgrades) |
 
-<table data-header-hidden>
-  <thead>
-    <tr>
-      <th width="150.140625"></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <a href="https://dashboard.tenderly.co/explorer/injective-testnet">
-          Tenderly
-        </a>
-      </td>
-      <td>
-        Tenderly is a platform that offers advanced transaction simulation,
-        enabling users to preview and analyze Ethereum and EVM-compatible
-        transactions without broadcasting them on-chain. It also provides
-        powerful debugging tools, including step-by-step execution tracing and
-        error reporting, to help developers identify and fix issues in smart
-        contracts efficiently.
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <a href="https://www.quicknode.com/chains/inj">QuickNode</a>
-      </td>
-      <td>
-        Build on Injective with the fastest RPC Nodes, a comprehensive library
-        of web3 APIs, and the most performant blockchain ETL tools.
-      </td>
-    </tr>
-  </tbody>
-</table>
+<Warning>
+  **Do not use public RPC endpoints in production.** Compare [RPC providers](/infra/premium-endpoints) by rate limits, archive access, network coverage and pricing.
+</Warning>
 
-### **Data Indexing & Querying**
+## Inspect transactions
 
-<table data-header-hidden>
-  <thead>
-    <tr>
-      <th width="150.27734375"></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <a href="https://envio.dev/?utm_source=injective&utm_medium=partner-docs">
-          Envio
-        </a>
-      </td>
-      <td>
-        <p>
-          Envio is the data layer for blockchain apps. It gives Injective
-          developers a flexible way to access real-time and historical onchain
-          data, from a single GraphQL API to raw high-speed access, with managed
-          hosting on Envio Cloud. Injective EVM is natively supported by Envio's
-          HyperSync, so HyperIndex can index it out of the box.
-        </p>
-        <ul>
-          <li>
-            <a href="https://docs.envio.dev/docs/HyperIndex/overview?utm_source=injective&utm_medium=partner-docs">
-              HyperIndex overview
-            </a>
-          </li>
-          <li>
-            <a href="https://docs.envio.dev/docs/HyperIndex/supported-networks?utm_source=injective&utm_medium=partner-docs">
-              Supported networks
-            </a>
-          </li>
-          <li>
-            <a href="https://envio.dev/chains/injective?utm_source=injective&utm_medium=partner-docs">
-              Index Injective with Envio
-            </a>
-          </li>
-        </ul>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <a href="https://thegraph.com/explorer">The Graph</a>
-      </td>
-      <td>
-        <p>
-          The Graph’s state-of-the-art Substreams and Substreams-powered
-          subgraph solution, developed by{" "}
-          <a href="https://www.streamingfast.io/">StreamingFast</a> for
-          Injective, provides developers seamless access to on-chain data.
-        </p>
-        <ul>
-          <li>
-            <a href="https://docs.substreams.dev/tutorials/intro-to-tutorials/injective">
-              Substreams Injective quick start
-            </a>
-          </li>
-          <li>
-            <a href="https://thegraph.com/docs/en/subgraphs/quick-start/">
-              Subgraphs Injective quick start
-            </a>
-          </li>
-        </ul>
-      </td>
-    </tr>
-  </tbody>
-</table>
+- Look up a contract or transaction on Blockscout for [mainnet](https://blockscout.injective.network/) or [testnet](https://testnet.blockscout.injective.network/).
+- Check native activity on [InjScan](https://injscan.com/).
+- Debug a testnet transaction in [Tenderly](https://dashboard.tenderly.co/explorer/injective-testnet).
 
-### Block Explorers
+## Index contract events
 
-<table data-header-hidden>
-  <thead>
-    <tr>
-      <th width="149.71484375"></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <a href="https://testnet.blockscout.injective.network/blocks">
-          BlockScout
-        </a>
-      </td>
-      <td>EVM standard Block explorer</td>
-    </tr>
-    <tr>
-      <td>
-        <a href="https://testnet.blockscout.injective.network">
-          BlockScout Cloud
-        </a>
-      </td>
-      <td>EVM standard Block explorer (Hosted by BlockScout)</td>
-    </tr>
-  </tbody>
-</table>
+- [Envio](https://envio.dev/chains/injective) provides a [HyperIndex guide](https://docs.envio.dev/docs/HyperIndex/overview) for building an event indexer.
+- Browse [The Graph Explorer](https://thegraph.com/explorer), [build a subgraph](https://thegraph.com/docs/en/subgraphs/quick-start/) or follow the [Injective Substreams tutorial](https://docs.substreams.dev/tutorials/intro-to-tutorials/injective).
+
+## Read price feeds
+
+Check the feed ID, contract address and network before integrating a price feed.
+
+- [API3 market for Injective](https://market.api3.org/injective)
+- [Pyth EVM integration](https://docs.pyth.network/price-feeds/core/use-real-time-data/pull-integration/evm) and [contract addresses](https://docs.pyth.network/price-feeds/core/contract-addresses/evm)
+- [Chainlink Data Streams documentation](https://docs.chain.link/data-streams)

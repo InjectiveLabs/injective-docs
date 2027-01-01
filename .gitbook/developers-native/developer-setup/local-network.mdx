@@ -1,30 +1,39 @@
 ---
 title: "Run a Local Node"
 description: "Configure genesis and start a single-validator Injective chain for native development."
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
 
-Run a local Injective chain to configure genesis, test native execution module behavior, or query native state over the CLI, gRPC, or REST. Use the published `injectived` release binary for the version you want to test. For Solidity and EVM precompiles, use the [bootstrapped EVM localnet](/developers-evm/local-development).
+import NodeDocker from '/snippets/node-docker.mdx';
 
-## Initialize the Chain
+Run a local Injective chain to configure genesis, test native execution module behavior, or query native state over the CLI, gRPC, or REST. For Solidity and EVM precompiles, see the [bootstrapped EVM localnet](/developers-evm/local-development).
 
-[Install `injectived`](/developers/injectived/install) and install `jq`. Use a fresh directory for the local chain. The following commands use Bash or Zsh.
+## Run injectived with Docker
+
+Use Docker, `curl` and `jq` from Bash or Zsh. Use a fresh directory and keep the same terminal open. This example uses the image version from [inj-examples](https://github.com/InjectiveLabs/inj-examples/tree/main/examples/precompiles).
+
+```bash
+export INJ_HOME="$HOME/.injectived-local"
+export INJ_VERSION=v1.21.0
+```
+
+<NodeDocker />
+
+## Initialize the chain
 
 ```bash
 LOCAL_CHAIN_ID=injective-1000
-LOCAL_CHAIN_HOME="$HOME/.injectived-local"
-
-injectived init local-validator --chain-id "$LOCAL_CHAIN_ID" --home "$LOCAL_CHAIN_HOME"
+injectived init local-validator --chain-id "$LOCAL_CHAIN_ID"
 ```
 
-`init` creates the node’s keys and configuration under `$LOCAL_CHAIN_HOME/config`. Pass the same `--home` to each command that reads or changes the local node’s files.
+The helper mounts `$INJ_HOME` at `/node` and sets the CLI home for each command. Edit the generated files on the host.
 
 ## Configure Genesis
 
 Use `inj` for staking, governance deposits, the crisis fee, and minting.
 
 ```bash
-GENESIS="$LOCAL_CHAIN_HOME/config/genesis.json"
+GENESIS="$INJ_HOME/config/genesis.json"
 
 jq '
   .app_state.staking.params.bond_denom = "inj"
@@ -40,12 +49,12 @@ jq '
 Create a validator operator account in the local test keyring. An INJ amount in a native CLI command is an integer in the smallest unit, followed by `inj`. One INJ is `1000000000000000000inj`.
 
 ```bash
-injectived keys add local-validator --keyring-backend test --home "$LOCAL_CHAIN_HOME"
+injectived keys add local-validator --keyring-backend test
 VALIDATOR_ADDRESS=$(injectived keys show local-validator -a \
-  --keyring-backend test --home "$LOCAL_CHAIN_HOME")
+  --keyring-backend test)
 
 injectived genesis add-genesis-account "$VALIDATOR_ADDRESS" 100000000000000000000000inj \
-  --chain-id "$LOCAL_CHAIN_ID" --home "$LOCAL_CHAIN_HOME"
+  --chain-id "$LOCAL_CHAIN_ID"
 ```
 
 ## Add the Validator to Genesis
@@ -54,18 +63,21 @@ Create and collect a genesis transaction (`gentx`). It registers the operator, s
 
 ```bash
 injectived genesis gentx local-validator 1000000000000000000000inj \
-  --chain-id "$LOCAL_CHAIN_ID" --keyring-backend test --home "$LOCAL_CHAIN_HOME"
+  --chain-id "$LOCAL_CHAIN_ID" --keyring-backend test
 
-injectived genesis collect-gentxs --home "$LOCAL_CHAIN_HOME"
-injectived genesis validate --home "$LOCAL_CHAIN_HOME"
+injectived genesis collect-gentxs
+injectived genesis validate
 ```
 
 ## Start and Query the Node
 
-Set `minimum-gas-prices` in `$LOCAL_CHAIN_HOME/config/app.toml`. For local development, you can use `minimum-gas-prices = "0inj"`. The same file configures the application’s gRPC and REST services. Use `config.toml` for CometBFT settings such as the RPC listener and consensus timeouts.
+Set `minimum-gas-prices` in `$INJ_HOME/config/app.toml`. For local development, you can use `minimum-gas-prices = "0inj"`. The same file configures the application’s gRPC and REST services. Use `config.toml` for CometBFT settings such as the RPC listener and consensus timeouts.
 
 ```bash
-injectived start --home "$LOCAL_CHAIN_HOME"
+docker run --rm --name injective-local-native \
+  --user "$(id -u):$(id -g)" --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  -p 127.0.0.1:26657:26657 "$INJ_IMAGE" \
+  injectived start --home /node --rpc.laddr tcp://0.0.0.0:26657
 ```
 
 From another terminal, check the chain ID and verify that the block height increases:
@@ -75,4 +87,4 @@ curl -fsS http://localhost:26657/status \
   | jq '{network: .result.node_info.network, height: .result.sync_info.latest_block_height}'
 ```
 
-Expect `injective-1000`. To query bank balances or other module state, use `injectived query` with `--node tcp://localhost:26657`. See [Interact with Nodes](/infra/interact-node/index) for CLI, gRPC, Go, and REST examples.
+Expect `injective-1000`. To run a query inside the running container, use `docker exec injective-local-native injectived query bank --help --home /node`. See [Interact with Nodes](/infra/interact-node/index) for more examples.

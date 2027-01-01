@@ -8,6 +8,16 @@ updatedAt: "2025-11-20"
 
 Before registering a validator, [set up and sync a Mainnet node](/infra/run-node) on a server that meets the [validator hardware requirements](/infra/hardware#validator-nodes).
 
+For a [Docker mainnet node](/infra/run-node), wait for sync to finish. In a separate Bash or Zsh terminal, run CLI commands inside the running container so they use the same keys, configuration and local RPC. Adjust the name if you changed it during setup.
+
+```bash
+export NODE_NAME=injective-mainnet
+injectived() {
+  docker exec -i "$NODE_NAME" injectived --home /node "$@"
+}
+injectived version
+```
+
 ### Step 1: Create a Validator Account
 
 First, run the keygen command with your desired validator key name.

@@ -1,11 +1,15 @@
 ---
 title: Overview
-updatedAt: "2025-12-04"
+updatedAt: "2026-12-31"
 ---
 
-<Note>
-Effective in v1.21.0, WasmX contract scheduling, registration, and registry queries were removed. Contracts that relied on scheduling need an external trigger. Existing CosmWasm contracts and supported execution, including `MsgExecuteContractCompat`, remain available.
-</Note>
+<Warning>
+  **Deprecation notice for WasmX scheduling and registration**
+
+  Injective v1.21.0 removed automated contract scheduling, registration and registry queries. If your contract relied on scheduled execution, set up an external trigger.
+
+  Existing CosmWasm contracts can still execute, including through `MsgExecuteContractCompat`.
+</Warning>
 
 This section is for developers building on Injective using CosmWasm,
 the WebAssembly-based smart contracting platform for the Cosmos ecosystem.

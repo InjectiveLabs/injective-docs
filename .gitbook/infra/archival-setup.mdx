@@ -1,7 +1,9 @@
 ---
 title: Archival Node Setup and Recovery
-updatedAt: "2026-09-01"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
 
 Setup, configuration, and recovery guide for Injective archival nodes. Covers deploying a segmented archival fleet behind a gateway proxy, as well as restoring archival nodes after coordinated upgrades or unscheduled halts.
 
@@ -96,19 +98,27 @@ Each node hosting a slice of archival data should have the following minimum req
 
 ## Setup Steps
 ### On each node hosting an archival segment:
-#### 1. Download the archival segments with the history your setup requires using 
+#### 1. Docker
+
+Choose a snapshot directory and the matching version from the table. Verify the tag is published on [Docker Hub](https://hub.docker.com/r/injectivelabs/injective-core/tags). Use a fresh directory for each segment. The startup command uses Linux host networking. Restrict RPC, REST and gRPC listeners to the private gateway network.
+
 ```bash
-# SNAPSHOT_DIR matches the "Snapshot Dir" column in the table above (0073, 138150)
-aws s3 cp --no-sign-request --recursive s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR $INJ_HOME
+printf 'Snapshot directory: '
+read -r SNAPSHOT_DIR </dev/tty
+export INJ_HOME="$HOME/injective-archive/${SNAPSHOT_DIR:?Set SNAPSHOT_DIR}"
+printf 'Matching Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
 ```
 
-#### 2. Download or set the appropriate injective binary or image tag based on the table above
+<NodeDocker />
 
-#### 3. Generate your config folder 
 ```bash
-injectived init $MONIKER --chain-id injective-1 --home $INJ_HOME --overwrite
+injectived init "archive-$SNAPSHOT_DIR" --chain-id injective-1 &&
+  aws s3 cp --no-sign-request --recursive \
+    "s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR/" "$INJ_HOME/"
 ```
-#### 4. Disable pruning in your app.toml file and block p2p and set the log level to error in your config.toml files.
+
+#### 2. Disable pruning in your app.toml file and block p2p and set the log level to error in your config.toml files.
 
 This ensures that the data does not get pruned and the node stays in a halted state. Setting the log level to error lessens disk ops and improves performance.
 
@@ -125,7 +135,7 @@ awk '
     section == "[p2p]" {
     if ($1 ~ /^laddr/) $0 = "laddr = \"tcp://0.0.0.0:26656\""
     if ($1 ~ /^max_num_inbound_peers/) $0 = "max_num_inbound_peers = 0"
-    if ($1 ~ /^min_num_inbound_peers/) $0 = "min_num_inbound_peers = 0"
+    if ($1 ~ /^max_num_outbound_peers/) $0 = "max_num_outbound_peers = 0"
     if ($1 ~ /^pex/) $0 = "pex = false"
     if ($1 ~ /^seed_mode/) $0 = "seed_mode = false"
     }
@@ -139,9 +149,11 @@ awk '
 sed -i 's/^log_level *= *.*/log_level = "error"/' $INJ_HOME/config/app.toml
 ```
 
-#### 5. Run your node 
+#### 3. Run your node
 ```bash
-injectived start --home $INJ_HOME
+docker run --rm --network host --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$INJ_HOME,dst=/node" \
+  "$INJ_IMAGE" injectived start --home /node
 ```
 
 ### Gateway configuration
@@ -207,7 +219,7 @@ Archival segment nodes are static so they do not participate in consensus or syn
 The pruned tip node is the only node in the archival fleet that actively syncs with the live chain. During a coordinated upgrade or unscheduled halt, treat it the same as any other full node:
 
 1. Stop the node
-2. Swap to the new binary
+2. Pull the approved image and recreate the stopped container with its existing data mount
 3. Verify: `injectived version`
 4. Start the node
 
@@ -222,7 +234,7 @@ If an upgrade changes how historical blocks are processed or stored (a state mig
    ```bash
    aws s3 cp --no-sign-request --recursive s3://injective-snapshots/mainnet/subnode/$SNAPSHOT_DIR $INJ_HOME
    ```
-3. Update the binary to the version specified for that segment
+3. Select the Docker image required by that segment and recreate the stopped container with the same mount
 4. Restart the node
 
 ### Older segment nodes

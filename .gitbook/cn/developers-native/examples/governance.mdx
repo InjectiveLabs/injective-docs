@@ -111,16 +111,17 @@ const txHash = await new MsgBroadcasterWithPk({
 
 此消息允许您提议新的现货市场。确保 ticker 准确，并提供基础资产 denom 和报价资产 denom。Base denom 指您想要交易的资产，quote denom 指您的基础资产计价的资产。例如，在 INJ/USDT 市场中，您将使用 USDT 买卖 INJ。
 
+示例使用链上 Bank 元数据确定交易单位。展示标签请通过[代币 API](/cn/developers/assets/injective-list)按完整 denom 查询。
+
 ```ts
-import { TokenStaticFactory } from "@injectivelabs/sdk-ts/service";
-import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { toChainFormat, toHumanReadable } from "@injectivelabs/utils";
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
+import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { MsgSubmitProposalSpotMarketLaunch } from "@injectivelabs/sdk-ts/core/modules";
-// 参考 https://github.com/InjectiveLabs/injective-lists
-import { tokens } from "../data/tokens.json";
 
-const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[]);
+const network = Network.Testnet;
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc);
 
 const denom = "inj";
 const privateKey = "0x...";
@@ -140,12 +141,12 @@ const market = {
   minQuantityTickSize: "0.001",
 };
 
-const baseDenom = tokenStaticFactory.toToken(market.baseDenom);
-const quoteDenom = tokenStaticFactory.toToken(market.quoteDenom);
-const marketWithDecimals: SpotMarketLaunchProposal = {
+const baseMetadata = await bank.fetchDenomMetadata(market.baseDenom);
+const quoteMetadata = await bank.fetchDenomMetadata(market.quoteDenom);
+const marketWithDecimals = {
   ...market,
-  baseTokenDecimals: baseDenom ? baseDenom.decimals : 18,
-  quoteTokenDecimals: quoteDenom ? quoteDenom.decimals : 6,
+  baseTokenDecimals: baseMetadata.decimals,
+  quoteTokenDecimals: quoteMetadata.decimals,
 };
 
 const marketWithTickSizes = {
@@ -171,7 +172,7 @@ const message = MsgSubmitProposalSpotMarketLaunch.fromJSON({
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Testnet,
+  network,
 }).broadcast({
   msgs: message,
 });
@@ -182,19 +183,14 @@ const txHash = await new MsgBroadcasterWithPk({
 此消息允许您提议新的永续市场。永续期货合约（perps）是衍生期货合约，允许用户买卖标的基础资产的价值而无需实际拥有它。这是您可以用来为指定代币对创建永续市场的消息。
 
 ```ts
-import {
-  TokenStaticFactory,
-  MsgBroadcasterWithPk,
-  MsgSubmitProposalPerpetualMarketLaunch,
-} from "@injectivelabs/sdk-ts/core/modules";
 import { toChainFormat } from "@injectivelabs/utils";
-import { TokenStaticFactory } from "@injectivelabs/sdk-ts/service";
-import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-// 参考 https://github.com/InjectiveLabs/injective-lists
-import { tokens } from "../data/tokens.json";
+import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
+import { MsgSubmitProposalPerpetualMarketLaunch } from "@injectivelabs/sdk-ts/core/modules";
 
-const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[]);
+const network = Network.Testnet;
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc);
 
 const denom = "inj";
 const privateKey = "0x...";
@@ -219,10 +215,10 @@ const market = {
   minQuantityTickSize: "0.01",
 };
 
-const quoteDenom = await tokenStaticFactory.toToken(market.quoteDenom);
+const quoteMetadata = await bank.fetchDenomMetadata(market.quoteDenom);
 const marketWithDecimals = {
   ...market,
-  quoteTokenDecimals: quoteDenom ? quoteDenom.decimals : 6,
+  quoteTokenDecimals: quoteMetadata.decimals,
 };
 
 const marketWithTickSizes = {
@@ -244,7 +240,7 @@ const message = MsgSubmitProposalPerpetualMarketLaunch.fromJSON({
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Testnet,
+  network,
 }).broadcast({
   msgs: message,
 });
@@ -255,16 +251,14 @@ const txHash = await new MsgBroadcasterWithPk({
 到期期货合约是两个交易对手之间的协议，以特定的未来价格买卖特定数量的标的基础资产，该合约设定在未来特定日期到期。这是您可以用来为指定代币对创建期货市场的消息。
 
 ```ts
-import {
-  TokenStaticFactory,
-  MsgBroadcasterWithPk,
-  MsgSubmitProposalExpiryFuturesMarketLaunch,
 import { toChainFormat } from "@injectivelabs/utils";
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-// 参考 https://github.com/InjectiveLabs/injective-lists
-import { tokens } from "../data/tokens.json";
+import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
+import { MsgBroadcasterWithPk } from "@injectivelabs/sdk-ts/core/tx";
+import { MsgSubmitProposalExpiryFuturesMarketLaunch } from "@injectivelabs/sdk-ts/core/modules";
 
-const tokenStaticFactory = new TokenStaticFactory(tokens as TokenStatic[]);
+const network = Network.Testnet;
+const bank = new ChainGrpcBankApi(getNetworkEndpoints(network).grpc);
 
 const denom = "inj";
 const injectiveAddress = "inj...";
@@ -290,11 +284,11 @@ const market = {
   minQuantityTickSize: "0.01",
 };
 
-const quoteDenom = await tokenStaticFactory.toToken(market.quoteDenom);
+const quoteMetadata = await bank.fetchDenomMetadata(market.quoteDenom);
 
 const marketWithDecimals = {
   ...market,
-  quoteTokenDecimals: quoteDenom ? quoteDenom.decimals : 6,
+  quoteTokenDecimals: quoteMetadata.decimals,
 };
 
 const marketWithTickSizes = {
@@ -316,7 +310,7 @@ const message = MsgSubmitProposalExpiryFuturesMarketLaunch.fromJSON({
 
 const txHash = await new MsgBroadcasterWithPk({
   privateKey,
-  network: Network.Testnet,
+  network,
 }).broadcast({
   msgs: message,
 });

@@ -1,5 +1,6 @@
 ---
 title: Permissioned MTS Tokens
+sidebarTitle: Permissioned MTS
 description: Leverage Injective's permissions module in MultiVM Token Standard (MTS) tokens
 updatedAt: "2026-02-13"
 ---
@@ -89,7 +90,7 @@ If the fund also tracks investor holdings in its EVM contract, it can configure 
 To register the hook for the permissions,
 you will need the following:
 
-- Control of the same account that deployed the MTS token.
+- Control of the account returned by the MTS token's `owner()` function.
 - The deployed address of the MTS token
 - The deployed address of the Permissions Hook
 
@@ -97,7 +98,7 @@ With the above, you can create
 [a JSON file similar to this one](https://github.com/InjectiveLabs/stablecoin-evm/blob/fiattoken-inj/scripts/demo/namespace.json).
 
 Then run `injectived` for the registration,
-using the same account that deployed the MTS token.
+using the token owner account.
 
 ```shell
 injectived tx permissions create-namespace ...
@@ -107,6 +108,25 @@ injectived tx permissions create-namespace ...
 Note that the MTS token and the Permissions Hook can have the same address.
 That is an architectural decision that is up to you.
 </Info>
+
+### Prepare hooks before registration
+
+Create a permissions namespace when the token needs roles, policies, or contract hooks. MTS gives the token a shared balance across the EVM and native modules. The namespace adds the optional permissions rules. This is useful for permissioned assets such as tokenized securities and regulated stablecoins.
+
+Set `evm_hook` to the address that implements `isTransferRestricted`. Set `evm_post_hook` if you also use a contract that implements `postTransfer`. `MsgCreateNamespace` calls each configured hook before saving the namespace.
+
+| Hook | During a transfer | During namespace registration |
+| --- | --- | --- |
+| `evm_hook` | `isTransferRestricted` returns whether the transfer is restricted. | The chain calls it with the same test address as sender and recipient, one base unit, and denom `inj`. It must return a valid boolean. Either value passes registration. |
+| `evm_post_hook` | `postTransfer` can update the contract's records after balances move. | Since v1.21.0, the chain calls it with two different test addresses, one base unit, and the namespace denom. The probe moves no tokens. The callback must complete successfully, and non-static calls to Injective precompiles are blocked. |
+
+Initialize the token and any services that its hooks call before creating the namespace. Simulate the registration with the hook fields you plan to submit. If either probe reverts, the namespace is not saved. Adding a hook later with `MsgUpdateNamespace` runs the same validation.
+
+#### DSToken deployment order
+
+The [DSToken reference implementation](https://github.com/InjectiveLabs/dstoken) uses MTS for its balances and Securitize's Digital Securities services for its token logic. Deploy the services and set their addresses on the token before registering the namespace. The repository's [`deploy-all` task](https://github.com/InjectiveLabs/dstoken/blob/injective-mts/tasks/deploy-all.ts#L63) wires the services for you. If you deploy them separately, complete the equivalent service setup first. Then call `setMTSDenom` with the token's `erc20:0x...` denom and simulate `MsgCreateNamespace` with both hook fields pointing to the token.
+
+During registration, the DSToken post-hook reads its recorded balances through the rebasing provider before checking whether any Bank balances moved. The provider's address must be set even when the token has zero supply. See the [DSToken post-hook implementation](https://github.com/InjectiveLabs/dstoken/blob/injective-mts/contracts/token/DSTokenMTS.sol#L218).
 
 ### Registering Hook Example
 

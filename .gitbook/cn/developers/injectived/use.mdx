@@ -1,6 +1,6 @@
 ---
 title: 使用 injectived
-updatedAt: "2026-02-13"
+updatedAt: "2026-12-31"
 ---
 
 以下页面解释了通过 `injectived`（连接到 Injective 的命令行界面）可以执行的操作。你可以使用 `injectived` 与 Injective 区块链交互，包括上传智能合约、查询数据、管理质押活动、处理治理提案等。
@@ -15,42 +15,13 @@ updatedAt: "2026-02-13"
 injectived version
 ```
 
-请调整你的命令以正确使用 home 目录。
-
 ```bash
-injectived keys list --home ~/.injective
+injectived keys list
 ```
 
 ### 使用 Docker 化的 CLI
 
-如果从 Docker 运行，你需要将 home 目录挂载到容器。
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
-
-使用 Docker 化的 CLI 添加密钥很简单。
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys add my_key --home /root/.injective
-```
-
-以下是该命令的分解：
-
-* docker 运行镜像 `injectivelabs/injective-core:v1.14.1`
-* `injectived` 是从容器内运行 CLI 的命令
-* `keys add` 是添加密钥的命令
-* `my_key` 是密钥的名称
-* `--home /root/.injective` 是容器内 CLI 的 home 目录
-* `-v ~/.injective:/root/.injective` 简单地将主机的 `~/.injective` 目录挂载到容器的 `/root/.injective` 目录。
-
-它将创建一个密钥对并保存到容器的 `/root/.injective/keyring-file` 目录，这与你主机的 `~/.injective/keyring-file` 目录相同。
-
-你可以通过运行以下命令列出所有密钥：
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
+请按[安装指南](/cn/developers/injectived/install)使用 Docker 或 Linux 二进制文件。 在单独的工作目录中用 Bash 或 Zsh 运行下列命令。后续命令使用同一终端和目录。Docker 将当前目录挂载到 `/work`，并把配置和密钥保存在 `./.injectived`。请勿将该目录提交到版本库。
 
 ### 使用 RPC 端点
 
@@ -97,7 +68,7 @@ injectived query --help
 
 ### 配置 `injectived` 客户端
 
-要配置更多 `injectived` 选项，编辑 `~/.injective/config/` 目录中的 `config.toml` 文件。当 keyring-backend 设置为 `file` 时，Keyring 文件位于 `~/.injective/keyring-file` 目录。也可以将 keyring-backend 设置为 `test` 或 `os`。如果是 test，它也将作为文件存储在 `~/.injective/keyring-test`，但不受密码保护。
+要配置更多 `injectived` 选项，编辑 `./.injectived/config/` 目录中的 `config.toml` 文件。当 keyring-backend 设置为 `file` 时，Keyring 文件位于 `./.injectived/keyring-file` 目录。也可以将 keyring-backend 设置为 `test` 或 `os`。如果是 test，它也将作为文件存储在 `./.injectived/keyring-test`，但不受密码保护。
 
 文件中的所有选项都可以使用 CLI 设置：`injectived config set client <option> <value>`。
 

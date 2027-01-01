@@ -1,181 +1,43 @@
 ---
 title: Denom Metadata
-updatedAt: "2025-11-28"
+updatedAt: "2026-12-15"
 ---
 
 A `denom` is how tokens are represented within the `Bank` module of Injective. These assets can be used for trading, creating new markets on the exchange module, participating in auctions, transferring to another address, etc.
 
 One of the biggest pain points for developers and traders is getting the metadata of these `denoms`. This metadata includes `decimals`, `symbol`, `name`, etc.
 
-This guide shows how to fetch `denom` metadata directly from the `injective-lists` repository and map it to your `denom`. You can also use this approach to map `denoms`'s metadata for Spot and Derivative Markets.
+## Query the chain
 
-## Injective Lists
+The Injective chain is the source for current bank denoms, registered ERC-20 token pairs, and on-chain bank metadata. Use the full `denom` from a bank balance or the market's `base_denom` and `quote_denom`. Symbols such as `USDC` can refer to several assets.
 
-`injective-lists` is a public repository that holds metadata information for all tokens on Injective. It's the most up-to-date and reliable source of this particular information. You can submit your token information by creating a PR for this repo. Be sure to correctly specify the fields. In particular, `"denom"` field (read about [token standards](/defi/tokens/)) should have respective `ibc`, `peggy` and `factory` prefixes depending on the token standard.
+The mainnet INJ/USDC example below reads the market denoms, then looks up bank metadata and the registered ERC-20 pair for native USDC. For another network, select the matching [chain REST endpoint](https://chain.injective.network/rpcs) and market ID.
 
-The metadata is fetched automatically for new `denoms` on chain every 30 minutes and the `json` files are regenerated.
+```bash
+LCD=https://sentry.lcd.mainnet.asia.injective.network
+MARKET_ID=0xa8c14f892f7f7d2516442220a05b652d5afee3f57a5495981dfad7c99ef78e84
 
-You can head to the [https://github.com/InjectiveLabs/injective-lists/tree/master/json/tokens](https://github.com/InjectiveLabs/injective-lists/tree/master/json/tokens) folder and download the metadata based on the environment:
+curl -fsS "$LCD/injective/exchange/v2/spot/markets/$MARKET_ID" \
+  | jq '.market | {base_denom, quote_denom}'
 
-1. [Mainnet Raw JSON](https://raw.githubusercontent.com/InjectiveLabs/injective-lists/refs/heads/master/json/tokens/mainnet.json)
-2. [Testnet Raw JSON](https://github.com/InjectiveLabs/injective-lists/blob/master/json/tokens/testnet.json)
+DENOM='erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a'
 
-Once you have the JSON, you have to map the metadata with the particular `denom`.
+curl -fsSG "$LCD/cosmos/bank/v1beta1/denoms_metadata_by_query_string" \
+  --data-urlencode "denom=$DENOM" | jq '.metadata'
 
-The interface that this metadata information has is
-
-```typescript
-export interface Token {
-  name: string;
-  logo: string;
-  symbol: string;
-  decimals: number;
-  coinGeckoId: string;
-  denom: string;
-  address: string;
-  tokenType: string;
-  tokenVerification: string;
-}
+curl -fsSG "$LCD/injective/erc20/v1beta1/token_pair_by_denom" \
+  --data-urlencode "bank_denom=$DENOM" | jq '.token_pair'
 ```
 
-### Bank Balance
+A missing bank metadata record means the chain has no metadata for that denom. For an EVM-native MTS token without a registered pair, the bank denom derives from the contract address. See the [ERC20 module](/developers-evm/erc20-module) for both cases and [USDC on Injective](/developers-defi/usdc-stablecoin) for Circle's addresses by network.
 
-Let's say you fetch the bank balance of a particular address (as shown on the example below using TypeScript), you can easily map it to the metadata information from the JSON files above
+## Display metadata from the BFF
 
-```typescript
-import { config } from "dotenv";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { ChainGrpcBankApi } from "@injectivelabs/sdk-ts/client/chain";
-import { IndexerGrpcPortfolioApi } from "@injectivelabs/sdk-ts/client/indexer";
+Read the BFF display metadata for the denoms you obtained from the chain. To browse tokens or look up several denoms, see the [Token API](/developers/assets/injective-list).
 
-config();
-
-/** Querying Example */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.MainnetSentry);
-  const chainGrpcBankApi = new ChainGrpcBankApi(endpoints.grpc);
-
-  const injectiveAddress = "inj...";
-  const { balances } = chainGrpcBankApi.fetchBalances(injectiveAddress);
-
-  console.log(bankBalances);
-
- const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string
-  }[];
-  const balances = bankBalances.map((balance) => {
-    const meta = metadata.find((m) => m.denom === balance.denom);
-
-    return {
-      ...balance,
-      ...meta,
-    };
-  }
-
-  console.log(balances)
-})();
-```
-
-Now, your bank balance has all of the metadata information that you need (including `decimals`, `symbol`, `name`, `logo`, etc).
-
-### Spot Market
-
-Similar to the Bank balances, you can use the same approach to map the `denoms` within a Spot market with it's metadata.
-
-```typescript
-import { config } from "dotenv";
-import { readFile } from "fs/promises";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { IndexerGrpcSpotApi } from "@injectivelabs/sdk-ts/client/indexer";
-
-config();
-
-/** Querying Example */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.Testnet);
-  const indexerGrpcSpotApi = new IndexerGrpcSpotApi(endpoints.indexer);
-
-  const markets = await indexerGrpcSpotApi.fetchMarkets();
-
-  console.log(markets);
-
-  const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string;
-  }[];
-  const marketsWithMetadata = markets.map((market) => {
-    const baseTokenMetadata = metadata.find(
-      (m) => m.denom === market.baseDenom
-    );
-    const quoteTokenMetadata = metadata.find(
-      (m) => m.denom === market.quoteDenom
-    );
-
-    return {
-      ...market,
-      baseTokenMetadata,
-      quoteTokenMetadata,
-    };
-  });
-
-  console.log(marketsWithMetadata);
-})();
-```
-
-### Derivative Market
-
-Similar to the Bank balances, you can use the same approach to map the `denom` within a Derivative market with it's metadata.
-
-```typescript
-import { config } from "dotenv";
-import { readFile } from "fs/promises";
-import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
-import { IndexerGrpcDerivativesApi } from "@injectivelabs/sdk-ts/client/indexer";
-
-config();
-
-/** Querying Example */
-(async () => {
-  const endpoints = getNetworkEndpoints(Network.Testnet);
-  const indexerGrpcDerivativeApi = new IndexerGrpcDerivativesApi(
-    endpoints.indexer
-  );
-
-  const markets = await indexerGrpcDerivativeApi.fetchMarkets();
-
-  console.log(markets);
-
-  const metadata = JSON.parse(await readFile("./mainnet.json", "utf8")) as {
-    denom: string;
-    address: string;
-    decimals: string;
-    logo: string;
-    name: string;
-    tokenType: string;
-    coinGeckoId: string;
-  }[];
-  const marketsWithMetadata = markets.map((market) => {
-    const baseTokenMetadata = metadata.find(
-      (m) => m.denom === market.baseDenom
-    );
-
-    return {
-      ...market,
-      quoteTokenMetadata,
-    };
-  });
-
-  console.log(marketsWithMetadata);
-})();
+```bash
+curl -fsS 'https://bff-api.injective.network/api/v1/tokens/lookup' \
+  -H 'Content-Type: application/json' \
+  --data '{"network":"mainnet","denoms":["inj","erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a"]}' \
+  | jq '.data'
 ```

@@ -1,0 +1,12 @@
+```bash
+export INJ_IMAGE=injectivelabs/injective-core:v1.21.0
+docker pull "$INJ_IMAGE"
+
+injectived() {
+  docker run --rm -i --user "$(id -u):$(id -g)" \
+    -v "$PWD:/work" -w /work "$INJ_IMAGE" \
+    injectived --home /work/.injectived "$@"
+}
+
+injectived version
+```

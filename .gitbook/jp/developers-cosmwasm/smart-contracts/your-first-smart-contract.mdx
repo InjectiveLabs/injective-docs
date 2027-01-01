@@ -3,6 +3,8 @@ title: 初めてのCosmWasmスマートコントラクト
 description: CosmWasmスマートコントラクトの作成、コンパイル、テスト、デプロイ、操作の完全ガイド
 ---
 
+import InjectivedDocker from '/snippets/injectived-docker.mdx';
+
 このセクションでは、CosmWasmスマートコントラクト開発のための環境セットアップ方法を説明します。
 
 ## 前提条件
@@ -401,46 +403,16 @@ git-fetch-with-cli = true
 
 ## `injectived`のインストール
 
-`injectived`はInjectiveに接続してInjectiveブロックチェーンとの対話を可能にするコマンドラインインターフェースおよびデーモンです。
+[インストール手順](/jp/developers/injectived/install)に従って Docker または Linux バイナリを使います。 ホストに `jq` をインストールし、`artifacts` を含む専用のテストディレクトリで次の Docker 関数を定義します。以降も同じ端末とディレクトリを使います。Linux バイナリを導入済みの場合は関数を省略できます。
 
-CLIを使用してスマートコントラクトとローカルで対話する場合は、`injectived`をインストールする必要があります。[Injectiveのインストールガイド](/developers/injectived/install)の手順に従ってください。
+<InjectivedDocker />
 
-または、このチュートリアルを簡単にするためにDockerイメージが用意されています。
-
-<Callout icon="info" color="#07C1FF" iconType="regular">
-バイナリから`injectived`をインストールした場合は、Dockerコマンドを無視してください。
-[パブリックエンドポイントセクション](/infra/public-endpoints)で、MainnetおよびTestnetと対話するための正しい--node情報を確認できます。
-</Callout>
-
-以下のコマンドを実行すると、Dockerコンテナが無期限に実行されます。
+<Warning>
+  使い捨てのテストネット用アカウントを使ってください。テスト用キーリングは鍵を平文で保存します。`.injectived` はバージョン管理から除外してください。
+</Warning>
 
 ```bash
-docker run --name="injective-core-staging" \
--v=<directory_to_which_you_cloned_cw-template>/artifacts:/var/artifacts \
---entrypoint=sh public.ecr.aws/l9h3g6c6/injective-core:staging \
--c "tail -F anything"
-```
-
-注意：`directory_to_which_you_cloned_cw-template`は絶対パスである必要があります。絶対パスはCosmWasm/cw-counterディレクトリ内で`pwd`コマンドを実行することで簡単に取得できます。
-
-新しいターミナルを開き、Dockerコンテナに入ってチェーンを初期化します：
-
-```bash
-docker exec -it injective-core-staging sh
-```
-
-後で必要になる`jq`依存パッケージを追加します：
-
-```bash
-# "injective-core-staging"コンテナ内で
-apk add jq
-```
-
-次に、ローカルチェーンの初期化に進み、`testuser`というテストユーザーを追加します（プロンプトが表示されたらパスワードとして12345678を使用）。テストユーザーは、テストネットでメッセージの署名に使用する新しいプライベートキーの生成にのみ使用します：
-
-```sh
-# "injective-core-staging"コンテナ内で
-injectived keys add testuser
+injectived keys add testuser --keyring-backend test
 ```
 
 **出力**
@@ -461,12 +433,11 @@ wash wise evil buffalo fiction quantum planet dial grape slam title salt dry and
 先に進むためにアドレスをメモするか、環境変数としてエクスポートしてください：
 
 ```bash
-# "injective-core-staging"コンテナ内で
-export INJ_ADDRESS= <your inj address>
+export INJ_ADDRESS="$(injectived keys show testuser -a --keyring-backend test)"
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-[Injectiveテストfaucet](https://faucet.injective.network/)を使用して、生成したテストアドレスにテストネット資金をリクエストできます。
+[Injectiveテストfaucet](https://testnet.faucet.injective.network/)を使用して、生成したテストアドレスにテストネット資金をリクエストできます。
 </Callout>
 
 これで`testuser`がInjective Testnetに正常に作成されました。faucetからテストネット資金をリクエストした後、残高も保有しているはずです。
@@ -484,9 +455,8 @@ curl -X GET "https://sentry.lcd.testnet.injective.network/cosmos/bank/v1beta1/ba
 前のステップでコンパイルした`.wasm`ファイルをInjective Testnetにアップロードします。メインネットの手順は異なり、[ガバナンスプロポーザルが必要です。](../mainnet-deployment-guide/)
 
 ```bash
-# "injective-core-staging"コンテナ内で、またはinjectivedをローカルで実行している場合はコントラクトディレクトリから
-yes 12345678 | injectived tx wasm store artifacts/my_first_contract.wasm \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm store artifacts/my_first_contract.wasm \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443
@@ -616,9 +586,9 @@ CosmWasmでは、コントラクトコードのアップロードとコントラ
 
 ```bash
 INIT='{"count":99}'
-yes 12345678 | injectived tx wasm instantiate $CODE_ID $INIT \
+injectived tx wasm instantiate $CODE_ID $INIT \
 --label="CounterTestInstance" \
---from=$(echo $INJ_ADDRESS) \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj \
 --gas=2000000 \
@@ -685,7 +655,7 @@ injectived query wasm contract-state smart inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlc
 
 ```bash
 INCREMENT='{"increment":{}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$INCREMENT" --from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \
@@ -699,15 +669,14 @@ yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcp
 ```
 
 <Callout icon="info" color="#07C1FF" iconType="regular">
-**yes 12345678 |** は、自動的にパスフレーズを **injectived tx wasm execute** の入力にパイプする（渡す）ため、手動で入力する必要はありません。
 </Callout>
 
 カウンターをリセットするには：
 
 ```bash
 RESET='{"reset":{"count":999}}'
-yes 12345678 | injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
---from=$(echo $INJ_ADDRESS) \
+injectived tx wasm execute inj1ady3s7whq30l4fx8sj3x6muv5mx4dfdlcpv8n7 "$RESET" \
+--from="$INJ_ADDRESS" --keyring-backend test \
 --chain-id="injective-888" \
 --yes --fees=1000000000000000inj --gas=2000000 \
 --node=https://testnet.sentry.tm.injective.network:443 \

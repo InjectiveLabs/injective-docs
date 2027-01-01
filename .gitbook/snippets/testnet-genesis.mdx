@@ -1,0 +1,9 @@
+```bash
+CONFIG_DIR="${INJ_HOME:?Set INJ_HOME first}/config"
+curl -fsSL https://injective-snapshots.s3.amazonaws.com/testnet/genesis.json \
+  -o "$CONFIG_DIR/genesis.testnet.json" &&
+  printf '%s  %s\n' 'a4abe4e1f5511d4c2f821c1c05ecb44b493eec185c0eec13b1dcd03d36e1a779' \
+    "$CONFIG_DIR/genesis.testnet.json" | sha256sum -c - &&
+  jq -e '.chain_id == "injective-888"' "$CONFIG_DIR/genesis.testnet.json" &&
+  mv "$CONFIG_DIR/genesis.testnet.json" "$CONFIG_DIR/genesis.json"
+```

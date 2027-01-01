@@ -124,6 +124,7 @@
                           "infra/run-node",
                           "infra/hardware",
                           "infra/set-up-keyring",
+                          "infra/websocket-server",
                           {
                             "group": "Validator Setup",
                             "pages": [
@@ -211,9 +212,14 @@
                         ]
                       },
                       "infra/archival-setup",
-                      "infra/public-endpoints",
-                      "infra/premium-endpoints",
-                      "infra/websocket-server"
+                      {
+                        "group": "RPC Providers",
+                        "pages": [
+                          "infra/public-endpoints",
+                          "infra/premium-endpoints",
+                          "developers-evm/alchemy-rpc-setup"
+                        ]
+                      }
                     ]
                   },
                   {
@@ -407,7 +413,7 @@
                     "expanded": false,
                     "pages": [
                       "developers-evm/index",
-                      "developers-evm/network-information",
+                      "developers-evm/evm-equivalence",
                       "developers-evm/local-development",
                       {
                         "group": "Your First EVM Smart Contract",
@@ -429,29 +435,44 @@
                         "group": "Your First EVM dApp",
                         "pages": [
                           "developers-evm/dapps/index",
+                          "developers-evm/add-injective-to-your-dapp",
                           "developers-evm/dapps/connect-with-metamask",
                           "developers-evm/dapps/connect-with-walletconnect"
                         ]
                       },
-                      "developers-evm/evm-equivalence",
-                      "developers-evm/multivm-token-standard",
-                      "developers-evm/permissioned-multivm-token",
-                      "developers-evm/wrapped-inj",
-                      "developers-evm/precompiles",
-                      "developers-evm/bank-precompile",
-                      "developers-evm/exchange-precompile",
-                      "developers-evm/oracle-precompile",
-                      "developers-evm/swap-precompile",
-                      "developers-evm/ibc-precompile",
-                      "developers-evm/erc20-module",
-                      "developers-evm/infrastructure-and-tooling",
-                      "developers-evm/evm-gateway",
-                      "developers-evm/alchemy-rpc-setup",
-                      "developers-evm/add-injective-to-your-dapp",
-                      "developers-evm/evm-integrations-cheat-sheet",
-                      "developers-evm/evm-integrations-faq",
-                      "redirects/https_testnet_faucet_injective_network",
-                      "redirects/https_testnet_blockscout_injective_network_blocks"
+                      {
+                        "group": "Tokens",
+                        "root": "developers-evm/tokens",
+                        "expanded": true,
+                        "pages": [
+                          "developers-evm/erc20-module",
+                          "developers-evm/multivm-token-standard",
+                          "developers-evm/permissioned-multivm-token",
+                          "developers-evm/wrapped-inj"
+                        ]
+                      },
+                      {
+                        "group": "Precompiles",
+                        "root": "developers-evm/precompiles",
+                        "expanded": true,
+                        "pages": [
+                          "developers-evm/bank-precompile",
+                          "developers-evm/exchange-precompile",
+                          "developers-evm/ibc-precompile",
+                          "developers-evm/oracle-precompile",
+                          "developers-evm/swap-precompile"
+                        ]
+                      },
+                      {
+                        "group": "Infrastructure & Tooling",
+                        "root": "developers-evm/infrastructure-and-tooling",
+                        "expanded": true,
+                        "pages": [
+                          "developers-evm/network-information",
+                          "developers-evm/evm-gateway"
+                        ]
+                      },
+                      "developers-evm/evm-integrations-faq"
                     ]
                   },
                   {
@@ -596,7 +617,7 @@
                       },
                       "developers-native/query-ethereum",
                       {
-                        "group": "Injective Modules",
+                        "group": "Injective Custom Modules",
                         "pages": [
                           "developers-native/injective/index",
                           {
@@ -744,7 +765,7 @@
                         ]
                       },
                       {
-                        "group": "Core Modules",
+                        "group": "Cosmos SDK Core Modules",
                         "pages": [
                           "developers-native/core/index",
                           "developers-native/core/auth",
@@ -828,6 +849,19 @@
             ]
           },
           {
+            "tab": "Tutorials",
+            "groups": [
+              {
+                "group": "Create a Token",
+                "expanded": true,
+                "pages": [
+                  "tutorials/token-factory",
+                  "tutorials/injective-evm"
+                ]
+              }
+            ]
+          },
+          {
             "tab": "Testnet",
             "groups": [
               {
@@ -835,7 +869,9 @@
                 "icon": "flask-vial",
                 "expanded": true,
                 "pages": [
-                  "testnet"
+                  "testnet",
+                  "redirects/https_testnet_faucet_injective_network",
+                  "redirects/https_testnet_blockscout_injective_network_blocks"
                 ]
               },
               {
@@ -2470,6 +2506,10 @@
     "eyebrows": "breadcrumbs"
   },
   "redirects": [
+    {
+      "source": "/developers-evm/evm-integrations-cheat-sheet",
+      "destination": "/developers-evm/infrastructure-and-tooling"
+    },
     {
       "source": "/developers-native/query-indexer-stream/mito",
       "destination": "/developers-native/query-indexer/mito"

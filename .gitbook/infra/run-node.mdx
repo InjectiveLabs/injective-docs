@@ -1,8 +1,11 @@
 ---
 title: Run a Mainnet Node
 description: Install, configure, and sync a full node or validator on Injective Mainnet.
-updatedAt: "2026-11-18"
+updatedAt: "2026-12-31"
 ---
+
+import NodeDocker from '/snippets/node-docker.mdx';
+import NodeStart from '/snippets/node-start.mdx';
 
 Set up and sync an Injective Mainnet node on chain ID `injective-1`. This setup applies to full nodes, sentries, and validators. For public RPCs or a different environment, see [Public Endpoints](/infra/public-endpoints), [Run a Testnet Node](/infra/join-a-network), or [Run a Local Native Node](/developers-native/developer-setup/local-network).
 
@@ -10,11 +13,24 @@ Set up and sync an Injective Mainnet node on chain ID `injective-1`. This setup 
 
 Choose hardware for your node’s role using the [Hardware Requirements](/infra/hardware).
 
-## Install the Mainnet release
+## Run injectived with Docker
 
-Check the **current Mainnet version** on the [Chain Portal](https://chain.injective.network), then download the matching binary archive from [Injective Foundation releases](https://github.com/InjectiveFoundation/injective-core/releases).
+Use Docker, Bash or Zsh, `curl`, `jq` and `sha256sum` on Linux. Check the active mainnet version on the [Chain Portal](https://chain.injective.network) and enter the matching [Docker tag](https://hub.docker.com/r/injectivelabs/injective-core/tags) below. Include the full suffix if present. Keep the same terminal open. If you reconnect, repeat the environment and helper setup with the same image and directory. Skip initialization for an existing node.
 
-Install `injectived` and the bundled `libwasmvm` using the [Linux installation steps](/developers/injectived/install). Run `injectived version` to verify the installed version. Validators also run [Peggo](/infra/validator-mainnet/peggo).
+<Warning>
+  Start with a fresh data directory for a new node. If you already operate a validator, follow the [recovery guide](/infra/coordinated-upgrades) to preserve signing state. Never run two nodes with the same validator key.
+</Warning>
+
+```bash
+export NODE_NAME=injective-mainnet
+export INJ_HOME="$HOME/.injectived"
+printf 'Injective Core Docker tag (including v): '
+read -r INJ_VERSION </dev/tty
+```
+
+<NodeDocker />
+
+Confirm that the pull succeeded and `injectived version` matches the selected release before continuing. The helper mounts the host directory `$INJ_HOME` at `/node` inside each container. Edit files on the host. Validators also run [Peggo](/infra/validator-mainnet/peggo).
 
 ## Initialize and configure the node
 
@@ -29,7 +45,7 @@ injectived init my-mainnet-node --chain-id injective-1
 `injectived init` creates a default `config/genesis.json` for a new chain. The `--chain-id` flag sets its chain ID. It does not download Mainnet's initial state or validator set. To join `injective-1`, download its genesis from the [Polkachu mirror](https://polkachu.com/genesis/injective). The command below verifies the download against the known Mainnet SHA-256 before it replaces the generated file.
 
 ```bash
-GENESIS_DIR="$HOME/.injectived/config"
+GENESIS_DIR="${INJ_HOME:?Set INJ_HOME first}/config"
 curl -fsSL https://snapshots.polkachu.com/genesis/injective/genesis.json \
   -o "$GENESIS_DIR/genesis.mainnet.json" &&
   printf '%s  %s\n' '573b89727e42b41d43156cd6605c0c8ad4a1ce16d9aad1e1604b02864015d528' \
@@ -37,7 +53,7 @@ curl -fsSL https://snapshots.polkachu.com/genesis/injective/genesis.json \
   mv "$GENESIS_DIR/genesis.mainnet.json" "$GENESIS_DIR/genesis.json"
 ```
 
-Use `~/.injectived/config/app.toml` for application settings such as pruning, gRPC, and REST. Use `config.toml` for CometBFT settings such as peering, RPC listeners, and state sync. Set `timeout_commit = "300ms"` in the `[consensus]` section.
+Use `$INJ_HOME/config/app.toml` for application settings such as pruning, gRPC, and REST. Use `config.toml` for CometBFT settings such as peering, RPC listeners, and state sync. Set `timeout_commit = "300ms"` in the `[consensus]` section.
 
 ### Peer discovery
 
@@ -80,49 +96,18 @@ With state sync disabled and an empty node data directory, CometBFT downloads an
 
 ## Start and verify the node
 
-Start `injectived` after the node is configured and any snapshot data is in place.
+Start the node once the configuration and any snapshot are in place. This publishes P2P on port `26656` and restricts the host RPC port to loopback. Use separate hosts or different host ports for multiple nodes.
+
+<NodeStart />
+
+Once the RPC server is ready, repeat the status request. Expect `injective-1`, an increasing block height and eventually `catching_up: false`.
+
+For CLI queries against the running node, execute the command in its container so `localhost` reaches that node.
 
 ```bash
-injectived start
+docker exec "$NODE_NAME" injectived status --home /node --node tcp://127.0.0.1:26657
 ```
 
-From another terminal, check the chain ID, block height, and sync status:
+Use `docker logs -f "$NODE_NAME"` to follow logs. To stop and resume the same container, use `docker stop -t 120 "$NODE_NAME"` and `docker start "$NODE_NAME"`. The mounted data persists. Starting an existing container reuses the original image. See [Upgrade Your Node](/infra/upgrade-node) when changing versions.
 
-```bash
-curl -fsS http://localhost:26657/status | jq '{
-  network: .result.node_info.network,
-  height: .result.sync_info.latest_block_height,
-  catching_up: .result.sync_info.catching_up
-}'
-```
-
-Expect `injective-1`. The height should advance as the node syncs, and `catching_up` should become `false` once the node reaches the chain tip.
-
-### Run as a systemd service
-
-For a persistent Linux service, create `/etc/systemd/system/injectived.service`. This example assumes an operator account named `injective` with its node data in `/home/injective/.injectived`. Use your actual service account, binary location, and node data path.
-
-```ini
-[Unit]
-Description=Injective Mainnet Node
-After=network-online.target
-
-[Service]
-User=injective
-ExecStart=/usr/bin/injectived start --home /home/injective/.injectived
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Start the service once the foreground process has stopped.
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now injectived
-sudo journalctl -u injectived -f
-```
-
-For automated binary handoffs, see [Cosmovisor](/infra/cosmovisor). To join the validator set, continue with [Mainnet Validators](/infra/validator-mainnet/index). For upgrades and ongoing operation, see [Upgrade Your Node](/infra/upgrade-node) and [Interact with Nodes](/infra/interact-node/index).
+For a host installation with automated binary handoffs, see [Cosmovisor](/infra/cosmovisor). To join the validator set, continue with [Mainnet Validators](/infra/validator-mainnet/index). For client examples, see [Interact with Nodes](/infra/interact-node/index).

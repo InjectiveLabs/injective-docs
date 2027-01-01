@@ -1,6 +1,6 @@
 ---
 title: injectivedの使用
-updatedAt: "2025-11-27"
+updatedAt: "2026-12-31"
 ---
 
 以下のページでは、Injectiveに接続するコマンドラインインターフェースである`injectived`で何ができるかを説明します。`injectived`を使用して、スマートコントラクトのアップロード、データのクエリ、ステーキング活動の管理、ガバナンスプロポーザルの操作などを通じて、Injectiveブロックチェーンと対話できます。
@@ -15,42 +15,13 @@ updatedAt: "2025-11-27"
 injectived version
 ```
 
-ホームディレクトリが正しく使用されるようにコマンドを調整してください。
-
 ```bash
-injectived keys list --home ~/.injective
+injectived keys list
 ```
 
 ### Docker化されたCLIの使用
 
-Dockerから実行する場合、コンテナにホームディレクトリをマウントする必要があります。
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
-
-Docker化されたCLIを使用したキーの追加は簡単です。
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys add my_key --home /root/.injective
-```
-
-このコマンドの内訳は以下のとおりです:
-
-* dockerがイメージ`injectivelabs/injective-core:v1.14.1`を実行します
-* `injectived`はコンテナ内からCLIを実行するコマンドです
-* `keys add`はキーを追加するコマンドです
-* `my_key`はキーの名前です
-* `--home /root/.injective`はコンテナ内のCLIのホームディレクトリです
-* `-v ~/.injective:/root/.injective`はホストの`~/.injective`ディレクトリをコンテナの`/root/.injective`ディレクトリにマウントするだけです。
-
-キーペアが作成され、コンテナの`/root/.injective/keyring-file`ディレクトリに保存されます。これは、ホストの`~/.injective/keyring-file`ディレクトリと同じです。
-
-すべてのキーを一覧表示するには、次のコマンドを実行します:
-
-```bash
-docker run -it --rm -v ~/.injective:/root/.injective injectivelabs/injective-core:v1.14.1 injectived keys list --home /root/.injective
-```
+[インストール手順](/jp/developers/injectived/install)に従って Docker または Linux バイナリを使います。 専用の作業ディレクトリで Bash または Zsh を使い、以降も同じ端末とディレクトリで実行します。Docker は現在のディレクトリを `/work` にマウントします。設定と鍵を保存する `./.injectived` はバージョン管理から除外してください。
 
 ### RPCエンドポイントの使用
 
@@ -97,7 +68,7 @@ injectived query --help.
 
 ### `injectived`クライアントの設定
 
-`injectived`のより多くのオプションを設定するには、`~/.injective/config/`ディレクトリの`config.toml`ファイルを編集します。keyring-backendが`file`に設定されている場合、Keyringファイルは`~/.injective/keyring-file`ディレクトリに配置されます。keyring-backendを`test`または`os`に設定することもできます。testの場合、ファイル`~/.injective/keyring-test`として保存されますが、パスワード保護はされません。
+`injectived`のより多くのオプションを設定するには、`./.injectived/config/`ディレクトリの`config.toml`ファイルを編集します。keyring-backendが`file`に設定されている場合、Keyringファイルは`./.injectived/keyring-file`ディレクトリに配置されます。keyring-backendを`test`または`os`に設定することもできます。testの場合、ファイル`./.injectived/keyring-test`として保存されますが、パスワード保護はされません。
 
 ファイル内のすべてのオプションはCLIを使用して設定できます: `injectived config set client <option> <value>`。
 

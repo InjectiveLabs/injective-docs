@@ -174,14 +174,14 @@
 - [MultiVM Token Standard](developers-evm/multivm-token-standard): Understanding token representation in Injective's multi-VM architecture
 - [Permissioned MTS Tokens](developers-evm/permissioned-multivm-token): Leverage Injective's permissions module in MultiVM Token Standard (MTS) tokens
 - [Wrapped INJ (wINJ)](developers-evm/wrapped-inj)
+- [Tokens](developers-evm/tokens): ERC-20 pairs, MultiVM balances, token permissions and wrapped INJ.
 - [Precompiles](developers-evm/precompiles): Precompiles that expose Injective-specific modules (exchange, staking, governance) to the Injective EVM, which allows Solidity smart contracts to have direct access to Injective's powerful native modules.
 - [Bank Precompile](developers-evm/bank-precompile)
 - [Exchange Precompile](developers-evm/exchange-precompile)
 - [Oracle Precompile](developers-evm/oracle-precompile)
 - [ERC20 Module](developers-evm/erc20-module)
-- [Infrastructure & Tooling](developers-evm/infrastructure-and-tooling): Build on Injective with World-Class Infrastructure
+- [Infrastructure & Tooling](developers-evm/infrastructure-and-tooling): Find RPC providers, explorers, indexers, oracles and integration resources.
 - [Add Injective to Your dApp](developers-evm/add-injective-to-your-dapp)
-- [EVM Integrations Cheat Sheet](developers-evm/evm-integrations-cheat-sheet): Looking to build a production application on Injective's EVM Mainnet? Handy references to get your integrations up to speed. Suitable for both greenfield deployments and cross-chain deployments.
 - [EVM Integrations FAQ](developers-evm/evm-integrations-faq): Frequently asked questions about integrating with Injective's EVM.
 - [EVM Testnet Faucet](redirects/https_testnet_faucet_injective_network)
 - [EVM Testnet Explorer](redirects/https_testnet_blockscout_injective_network_blocks)

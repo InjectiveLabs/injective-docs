@@ -1,154 +1,197 @@
 ---
 title: Launch a Token
-description: Token origins on Injective, TokenFactory denom creation, metadata, supply, EVM access and listing.
-updatedAt: "2026-10-12"
+description: Choose a token origin and follow the steps to create or bridge a token, verify its balance and use it on Injective.
+updatedAt: "2026-12-31"
 ---
 
-## Token Origins
+## Where does your token start?
 
-A token reaches Injective through one of four origins. The origin determines the denom format, which
-account controls metadata, and what is required to make the token visible to the EVM.
+Choose the option that matches your token. If you already have a balance on Injective, use its [full bank denom](/developers-defi/denom-and-bank) to identify the origin.
 
-| Starting point | Origin | Denom | Reference |
-|---|---|---|---|
-| A new token | **TokenFactory** | `factory/...` | This page |
-| An existing Ethereum ERC20 | **Peggy** | `peggy0x...` | [Bridge & Deploy](/developers-defi/bridge-deploy) |
-| A token on another IBC chain | **IBC** | `ibc/...` | [IBC transfers](/developers-native/examples/ibc) |
-| A contract deployed on Injective EVM | **Injective EVM** | `erc20:0x...` | [MultiVM Token Standard](/developers-evm/multivm-token-standard) |
+export const LaunchGuide = () => {
+  const [origin, setOrigin] = useState("native")
+  const [evm, setEvm] = useState(false)
+  const [selected, setSelected] = useState(0)
+  const mts = "/developers-evm/multivm-token-standard"
+  const balanceGuide = <a href={mts}>How the MultiVM Token Standard (MTS) works</a>
+  const metadata = "/developers/assets/token-metadata"
+  const verify = "/developers-defi/denom-and-bank"
+  const bridge = "/developers-defi/bridge-deploy"
+  const ibc = "/developers-native/examples/ibc"
+  const paths = {
+    native: {
+      name: "A new native token on Injective", method: "TokenFactory", denom: "factory/…",
+      steps: [
+        ["Choose your token settings", "Pick a name, symbol, subdenom and decimals. Decide whether the admin can burn tokens from other accounts.", "#settings-fixed-at-creation", "Review permanent settings"],
+        ["Create the denom", "Use Injective Hub, the CLI or an SDK. Save the full denom, including the creator address and subdenom.", "#creating-the-denom", "Understand the denom"],
+        ["Check the metadata", "Verify the name, symbol and decimals. The denom admin can set the bank metadata.", "#metadata", "Understand metadata"],
+        ["Mint your initial supply", "Choose how many tokens to issue and who should receive them. Use your token’s decimals to convert the amount to base units, then verify the recipient’s balance.", "#supply", "Understand supply"]
+      ]
+    },
+    ethereum: {
+      name: "An ERC-20 on Ethereum", method: "Peggy", denom: "peggy0x…",
+      steps: [
+        ["Identify the Ethereum token", "Copy the ERC-20 contract address and confirm the network. Choose Peggy if your app needs the bank denom derived from that address.", bridge, "Compare bridge routes"],
+        ["Bridge through Peggy", "Confirm the recipient and amount. Approve the bridge, send the deposit and wait for it to be relayed. The walkthrough uses Sepolia and Injective testnet.", bridge + "#ethereum-through-peggy", "Follow the Peggy example"],
+        ["Verify delivery", "Check the recipient’s balance. Match the address after peggy to the Ethereum contract. Changes to Peggy bank metadata require governance.", verify, "Look up the denom"]
+      ]
+    },
+    ibc: {
+      name: "A token on another IBC chain", method: "IBC", denom: "ibc/…",
+      steps: [
+        ["Choose the transfer path", "Find the source denom and the channel to Injective. Check the path your receiving app accepts. The same symbol can arrive under different denoms.", ibc, "Check IBC channels"],
+        ["Transfer to Injective", "Select Injective as the destination in an IBC wallet. Confirm the recipient, amount and channel. Wait for the transfer to arrive.", ibc, "Follow the IBC example"],
+        ["Verify the IBC denom", "Compare the full ibc/ hash in the receiving balance with the denom your app expects. Bank metadata changes require governance.", verify, "Check the bank balance"]
+      ]
+    },
+    contract: {
+      name: "A token on Injective EVM", method: "BankERC20", denom: "erc20:0x…",
+      steps: [
+        ["Choose a BankERC20 contract", "For a new deployment, choose fixed supply or owner-controlled minting. If already deployed, confirm the contract uses the Bank precompile.", mts + "#creating-an-mts-token-on-the-evm", "Compare contract templates"],
+        ["Check the first mint", "Deploy the contract if needed. The first mint creates the bank denom from the contract address. No separate pair registration is needed.", "/tutorials/injective-evm", "Open the EVM tutorial"],
+        ["Verify both views", "Use the ERC-20 address in Solidity and the derived bank denom for native transfers or market listings. A transfer through either interface updates the same balance. Compare both views for the same account.", metadata, "Check contract metadata", balanceGuide]
+      ]
+    }
+  }
+  const path = paths[origin]
+  const steps = [...path.steps]
+  if (evm && origin !== "contract") {
+    steps.push(["Check the ERC-20 pair", "Pairing lets MetaMask and Solidity apps use the same balance as native Injective apps. A transfer in either updates both views. Look up the full denom and reuse any existing pair. " + (origin === "native" ? "If missing, confirm supply is positive and have the denom admin register the pair or use governance." : "If missing, anyone can register the pair using the chain’s template."), origin === "native" ? "#evm-access" : mts + "#pairing-an-existing-denom", "Review pairing requirements", balanceGuide])
+  }
+  steps.push(["Verify before sharing", "Confirm the network, full bank denom, symbol and decimals." + (evm || origin === "contract" ? " Include the verified ERC-20 address." : "") + " Check how the token appears in the Token API.", "#discovery", "Check display metadata"])
+  const step = steps[selected]
+  const choice = active => "rounded-lg border p-3 text-left text-sm " + (active ? "border-primary bg-zinc-100 font-semibold dark:bg-zinc-800" : "border-zinc-200 dark:border-zinc-700")
+  return (
+    <div className="my-5">
+      <div role="group" aria-label="Token origin" className="grid gap-2 sm:grid-cols-2">
+        {Object.entries(paths).map(([key, item]) => (
+          <button type="button" key={key} aria-pressed={origin === key} className={choice(origin === key)} onClick={() => { setOrigin(key); setSelected(0); setEvm(false) }}>
+            <span className="block">{item.name}</span>
+            <span className="mt-1 block text-xs font-normal">{item.method} ({item.denom})</span>
+          </button>
+        ))}
+      </div>
+      {origin === "contract" ? <p>BankERC20 makes your EVM token available to native Injective apps on the first mint. No separate pairing step is needed.</p> : (
+        <label className="my-4 flex cursor-pointer items-center gap-3 text-base font-semibold">
+          <input className="h-5 w-5 shrink-0" type="checkbox" checked={evm} onChange={e => { setEvm(e.target.checked); setSelected(0) }} />
+          I need this token in MetaMask or a Solidity app
+        </label>
+      )}
+      <div className="grid gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700 md:grid-cols-2">
+        <div role="group" aria-label="Launch steps" className="flex flex-col gap-1">
+          {steps.map(([title], index) => (
+            <button type="button" key={title} aria-current={selected === index ? "step" : undefined} aria-controls="launch-step" onClick={() => setSelected(index)} className={"flex items-center gap-3 rounded-lg p-2 text-left text-sm " + (selected === index ? "bg-zinc-100 font-semibold dark:bg-zinc-800" : "")}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border">{index + 1}</span>
+              {title}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col justify-between gap-3 p-2">
+          <div id="launch-step" aria-live="polite" aria-atomic="true">
+            <div className="text-xs font-semibold uppercase tracking-wide">{path.method} / Step {selected + 1} of {steps.length}</div>
+            <strong className="mt-2 block text-lg">{step[0]}</strong>
+            <p className="text-sm">{step[1]}</p>
+            <div className="flex flex-col gap-2 text-sm">
+              {step[4]}
+              <a href={step[2]}>{step[3]}</a>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            {selected < steps.length - 1 ? <button type="button" style={{backgroundColor:"#1746a2",color:"#ffffff"}} className="rounded-lg px-3 py-2 text-sm font-semibold" onClick={() => setSelected(selected + 1)}>Next step</button> : <a href="#markets">Explore market listing</a>}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
-Each origin produces a bank denom. The exchange, auction, insurance and permissions modules all operate
-on bank denoms, so origin does not constrain what a token can later be used for.
-[MultiVM Token Standard](/developers-evm/multivm-token-standard) describes the underlying model.
+<LaunchGuide />
 
-<Note>
-Compliance gated assets follow the TokenFactory sequence below with a permissions namespace layered on
-top. [Issue Permissioned Assets](/developers-defi/permissioned-assets) covers roles, policies and KYC
-hooks.
-</Note>
+<CardGroup cols={2}>
+  <Card title="Create a native token" icon="flask" href="/tutorials/token-factory">
+    Use TokenFactory on testnet. Build a denom and preview the CLI commands.
+  </Card>
+  <Card title="Create an ERC-20 on Injective EVM" icon="code" href="/tutorials/injective-evm">
+    Choose a BankERC20 contract and preview the testnet deployment.
+  </Card>
+</CardGroup>
 
-## Settings Fixed at Creation
+**Coming from Solana, Base or another network?** Compare [bridges and cross-chain swaps](/developers-defi/bridge-deploy#choose-a-route) and check which asset you can receive.
 
-Three properties of a TokenFactory denom cannot be changed once set.
+**Need transfer restrictions?** Review [permissioned assets](/developers-defi/permissioned-assets) or [permissioned MTS contracts](/developers-evm/permissioned-multivm-token) before deployment.
 
-**Decimals** cannot be changed after bank metadata records a non-zero value. Later changes fail with
-`cannot update denom metadata decimals`, so an incorrect value is permanent.
+## What is a denom?
 
-**Admin burn** is set by `--allow-admin-burn` on `create-denom` and can only ever be turned off.
-Re-enabling it fails once it is false or has been disabled. While false, no account can burn from
-another address, and a paired ERC20 cannot burn at all, since an ERC20 burn always reaches the chain
-as a burn from the holder rather than from the contract. Setting the flag does not by itself authorize
-the paired contract to burn; that requires the separate native authority described under EVM Access.
+A **denom** is the identifier the Bank module uses to track an asset. An account balance combines an integer amount with a denom. Wallets use metadata to turn that pair into a familiar amount and symbol.
 
-**Admin authority** is unrecoverable once renounced. Setting the admin to the zero address
-`inj1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqe2hm49` freezes supply, which is frequently the intent. It also
-leaves `MsgSetDenomMetadata` with no authorized sender, governance included, and removes the mint
-authority that a paired ERC20 depends on.
+For example, two issuers can both call their token ACME. Their balances stay separate because their denoms include different creator addresses. When you integrate a token, save its network and full denom.
 
-## Creating the Denom
+### Creating the denom
 
-The creation fee is paid by the creator and differs between networks. At time of writing it is 0.1 INJ
-on mainnet and 1 INJ on testnet. The current value is held in the module params:
+A TokenFactory denom has three parts. Here is how to read `factory/<creator>/acme`.
 
-```bash
-curl --fail --silent --show-error \
-  "https://sentry.lcd.injective.network/injective/tokenfactory/v1beta1/params" | jq
-```
+| Part | Meaning |
+|---|---|
+| `factory` | The module that created the denom. |
+| `<creator>` | The original creator’s Injective address. This stays in the denom even if the admin changes. |
+| `acme` | The subdenom chosen by the creator. It must be unique for that creator. |
 
-### Web applications
+Use 1 to 44 characters for the subdenom. A simple choice is lowercase letters and digits. Nested names such as `game/gold` are allowed, but each segment must be nonempty. The name and symbol can each use up to 64 bytes.
 
-[Injective Hub](https://injhub.com/token-factory/) lets you create and manage tokens and launch a market for them.
-[TokenStation](https://www.tokenstation.app/) adds airdrop and launch tooling.
+Creating the denom registers the asset and its metadata. Minting creates units of it. The network charges a creation fee in addition to transaction fees.
 
-### injectived
+[Build a denom and check the testnet fee](/tutorials/token-factory#create-the-denom)
 
-```bash
-CHAIN_ID="injective-888"
-NODE="https://testnet.sentry.tm.injective.network:443"
-ADMIN_KEY="admin"
-ADMIN=$(injectived keys show "$ADMIN_KEY" -a)
-TX="--from=$ADMIN_KEY --chain-id=$CHAIN_ID --node=$NODE --gas-prices=500000000inj --gas=1000000"
+### Settings fixed at creation
 
-# create-denom [subdenom] [name] [symbol] [decimals]
-injectived tx tokenfactory create-denom ak "AK Coin" AKK 6 --allow-admin-burn $TX
+| Decision | What you can change later |
+|---|---|
+| Subdenom | The full denom stays fixed. A different identifier requires a new denom. |
+| Decimals | Choose 0 to 24. Once a nonzero value is recorded, it is permanent. |
+| Admin burn | Decide at creation whether the admin may burn from another account. You can disable this permission later. Once disabled, it cannot be enabled again. |
 
-DENOM="factory/${ADMIN}/ak"
-```
+The creator starts as the **denom admin**. The admin can transfer authority without changing the denom. Renouncing that authority is permanent. Review [admin rights and restrictions](/developers-native/injective/tokenfactory/03_messages) before transferring or renouncing control.
 
-Denoms are namespaced by creator address, which makes creation permissionless and removes name
-collisions. On mainnet the equivalent values are `--chain-id=injective-1` and
-`--node=https://sentry.tm.injective.network:443`.
+[Choose settings on testnet](/tutorials/token-factory#choose-token-settings)
 
-### SDKs and contracts
+### Metadata
 
-- **TypeScript:** [TokenFactory SDK examples](/developers-native/examples/token-factory)
-- **Wasm contracts:** [`injective-cosmwasm`](https://github.com/InjectiveLabs/cw-injective) exposes `create_new_denom_msg`, `create_set_token_metadata_msg`, `create_mint_tokens_msg` and `create_burn_tokens_msg`
-- **Message reference:** [TokenFactory messages](/developers-native/injective/tokenfactory/03_messages)
+The **name** identifies the token to people. The **symbol** is its short label. **Decimals** tell apps how many base units make one display unit. The chain records whole base units, so six decimals let an app display 1,250,000 base units as 1.25 tokens.
 
-## Metadata
+Who can correct metadata depends on the origin. The TokenFactory admin manages a native token’s bank metadata. Peggy and IBC changes require governance. A BankERC20 contract sets its metadata through the Bank precompile.
 
-Wallets, explorers and Solidity callers read name, symbol and decimals from bank metadata. A denom
-without metadata displays blank with zero decimals.
+[Query the metadata for your denom](/tutorials/token-factory#verify-metadata) or [review the metadata fields](/developers/assets/token-metadata).
 
-```bash
-# set-denom-metadata [description] [base] [display] [name] [symbol] \
-#                    [uri] [uri-hash] [denom-unit (json)] [decimals] [shouldDisableAdminBurn]
-injectived tx tokenfactory set-denom-metadata \
-  "My token description" "$DENOM" AKK "AK Coin" AKK "" "" \
-  "[{\"denom\":\"$DENOM\",\"exponent\":0,\"aliases\":[]},
-    {\"denom\":\"AKK\",\"exponent\":6,\"aliases\":[]}]" \
-  6 false $TX
-```
+### Supply
 
-The command takes ten positional arguments. The final one permanently disables admin burn when `true`.
+Minting increases total supply and credits a recipient. A transfer moves existing units between accounts. Burning removes units from circulation. An account’s balance is only its share of the total supply.
 
-[Token metadata](/developers/assets/token-metadata) documents the individual fields.
+Choose the initial amount in display units, then multiply it by ten raised to the number of decimals. If the result includes a fraction of a base unit, choose a different amount. The tutorial converts it without rounding.
 
-## Supply
+[Calculate the mint amount and check the recipient’s balance](/tutorials/token-factory#mint-and-check-the-balance)
 
-```bash
-# mint [amount] [receiver]
-injectived tx tokenfactory mint "1000000$DENOM" "$ADMIN" $TX
+### EVM access
 
-# burn [amount] [burn_from]
-injectived tx tokenfactory burn "1000000$DENOM" "$ADMIN" $TX
-```
+A native app identifies the token by denom. MetaMask and Solidity use a contract address. A [MultiVM token pair](/developers-evm/multivm-token-standard) connects these identifiers to one bank balance. Sending tokens through either interface changes what both show.
 
-Both commands take two arguments. At six decimals, the amounts above represent one token.
+- **Starting with a bank denom**
 
-## EVM Access
+  Check for an existing pair. If your app only needs native transfers or markets, pairing is optional. Creating a pair requires positive supply. For TokenFactory, the admin or governance registers the pair.
+- **Starting with BankERC20**
 
-A TokenFactory denom is not visible to MetaMask or Solidity contracts until an ERC20 pair is registered
-for it.
+  The first mint creates the bank denom from the contract address. Native apps can use it without another registration. A conventional ERC-20 that stores balances in Solidity does not get this behavior automatically.
 
-```bash
-injectived tx erc20 create-token-pair "$DENOM" --from="$ADMIN_KEY" \
-  --chain-id="$CHAIN_ID" --node="$NODE" --gas=3000000 --gas-prices=160000000inj
-```
+<Accordion title="Does the ERC-20 owner control the native supply?">
+  Contract ownership and denom administration are separate. With the default pair, the chain deploys a `MintBurnBankERC20` owned by the pair creator. Registration alone gives the contract no native mint or burn rights.
 
-Pair creation requires non-zero supply, so it follows the initial mint. With `--erc20` omitted, the
-chain deploys a `MintBurnBankERC20` owned by the pair creator. Supplying a contract address instead is
-subject to further constraints, documented in [ERC20 Module](/developers-evm/erc20-module).
+  The Bank precompile checks the contract address. Without a permissions namespace, native minting requires the denom admin. With a namespace, the contract needs `MINT`. Contract burns require admin burn to be enabled and, where a namespace exists, `SUPER_BURN`. See [mint and burn authority](/developers-evm/erc20-module#mint-and-burn-authority).
+</Accordion>
 
-Registering a pair does not alter the contract, grant it any native authority, or change who controls
-metadata. It records a mapping between the denom and the address, and nothing else.
-
-<Warning>
-ERC20 ownership does not confer native mint authority. The precompile submits native mints with the
-**contract address** as sender, so the native check applies to that address rather than to the EVM
-caller. Without a permissions namespace it must be the denom admin. With a namespace it must hold
-`MINT`, and being the denom admin is not sufficient.
-
-Burns are stricter. They additionally require `allow_admin_burn` on the denom, and `SUPER_BURN` rather
-than `BURN` where a namespace exists. See
-[mint and burn authority](/developers-evm/erc20-module#mint-and-burn-authority).
-</Warning>
+[Look up or prepare a testnet pair](/tutorials/token-factory#check-the-erc-20-pair)
 
 ## Discovery
 
-On-chain metadata does not make a token appear in dApp frontends, which read from registries.
-[injective-lists](https://github.com/InjectiveLabs/injective-lists/blob/master/CONTRIBUTING.md) supplies
-logos and labels across Injective dApps, and is documented at
-[Injective List](/developers/assets/injective-list).
+After setting on-chain metadata, query the [BFF Token API](https://bff-api.injective.network/api/v1/tokens) using the token's full denom and network. The API serves indexed data and curated display metadata. See [Token Metadata](/developers/assets/token-metadata) for the admin or governance workflow and [Token API](/developers/assets/injective-list) for integration examples.
 
 Symbols are not unique across tokens. Integration instructions identify an asset unambiguously only
 by network, bank denom and ERC20 address.
@@ -157,6 +200,20 @@ by network, bank denom and ERC20 address.
 
 A spot market can be created on the native orderbook once supply exists and metadata is set. See
 [Launch a Market](/developers-defi/market-launch).
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="I see the right symbol but the wrong balance">
+    Compare the network and [full bank denom](/developers-defi/denom-and-bank). For IBC, check the channel path. For Peggy, check the Ethereum contract. Confirm the decimals before converting base units.
+  </Accordion>
+  <Accordion title="My token is missing from the pair list">
+    BankERC20 deployments derive their denom from the contract address and do not appear in the explicit pair list. For TokenFactory, Peggy or IBC, [check the registered pair](/developers-evm/multivm-token-standard#pairing-an-existing-denom) by denom.
+  </Accordion>
+  <Accordion title="My wallet shows the wrong token details">
+    Check [bank metadata](/developers/assets/token-metadata) first. If it is correct, compare the network and denom in the [Token API](/developers/assets/injective-list). Indexed data can lag behind the chain.
+  </Accordion>
+</AccordionGroup>
 
 ## Reference
 

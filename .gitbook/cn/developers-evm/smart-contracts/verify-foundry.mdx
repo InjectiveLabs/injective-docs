@@ -32,7 +32,7 @@ updatedAt: "2026-01-09"
 forge verify-contract \
   --rpc-url injectiveEvm \
   --verifier blockscout \
-  --verifier-url 'https://testnet.blockscout-api.injective.network/api/' \
+  --verifier-url 'https://testnet.blockscout.injective.network/api/' \
   ${SC_ADDRESS} \
   src/Counter.sol:Counter
 ```
@@ -45,7 +45,7 @@ forge verify-contract \
 forge verify-contract \
   --rpc-url injectiveEvm \
   --verifier blockscout \
-  --verifier-url 'https://testnet.blockscout-api.injective.network/api/' \
+  --verifier-url 'https://testnet.blockscout.injective.network/api/' \
   0x213bA803265386C10CE04a2cAa0f31FF3440b9cF \
   src/Counter.sol:Counter
 ```
@@ -60,7 +60,7 @@ Submitting verification for [src/Counter.sol:Counter] 0x213bA803265386C10CE04a2c
 Submitted contract for verification:
         Response: `OK`
         GUID: `213ba803265386c10ce04a2caa0f31ff3440b9cf686b778c`
-        URL: https://testnet.blockscout-api.injective.network/address/0x213ba803265386c10ce04a2caa0f31ff3440b9cf
+        URL: https://testnet.blockscout.injective.network/address/0x213ba803265386c10ce04a2caa0f31ff3440b9cf
 ```
 
 更有趣的结果是访问网络浏览器。
