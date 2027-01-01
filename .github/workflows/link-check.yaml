@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       # Mintlify resolves internal links against docs.json, so this runs
       # from the .gitbook directory where docs.json lives. Breakage in the
